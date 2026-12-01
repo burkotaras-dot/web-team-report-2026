@@ -238,6 +238,27 @@
   .d-status{position:absolute;left:50%;top:-30px;transform:translateX(-50%);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;color:#141414;background:rgba(253,233,166,.9);padding:5px 10px;border-radius:6px;opacity:0;transition:opacity .3s ease;pointer-events:none;white-space:nowrap}
   .d-status.is-on{opacity:1}
 
+  /* ── Десктоп: двофазний скрол колесом.
+     --x  — на скільки поїхали трекліст, платівка й темна діагональ (фаза 1);
+     --xr — на скільки поїхала права колонка (ім'я + проєкти);
+     --xs — прокрутка стрічки проєктів (фаза 2, платівка вже стоїть). Значення ставить JS. */
+  .d-strip-wrap{display:none}
+  @media (min-width:1101px){
+    .detail::before{transform:translateX(calc(var(--x,0px) * -1))}
+    .d-left,.d-center{transform:translateX(calc(var(--x,0px) * -1))}
+    .d-center{z-index:3}                         /* проєкти проїжджають ПІД платівкою */
+    .d-right{transform:translateX(calc(var(--xr,0px) * -1));overflow:visible}
+    .d-right .d-arrows,.d-right .d-slider,.d-right .d-proj-title,.d-right .d-proj-desc{display:none}
+    .d-strip-wrap{display:block;margin-top:14px;width:max-content}
+    .d-strip{display:flex;gap:clamp(56px,6vw,112px);transform:translateX(calc(var(--xs,0px) * -1));will-change:transform}
+    .d-pj{display:flex;gap:clamp(24px,2.4vw,38px);align-items:flex-start;flex:none}
+    .d-pj-img{position:relative;width:clamp(200px,19vw,300px);aspect-ratio:1;border-radius:8px;background-size:cover;background-position:center;box-shadow:0 18px 36px -14px rgba(90,62,0,.45)}
+    .d-pj-img b{position:absolute;left:12px;bottom:12px;right:12px;font-family:'Jost',sans-serif;font-weight:600;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#fff;mix-blend-mode:difference}
+    .d-pj-txt{width:clamp(240px,25vw,400px)}
+    .d-pj-txt h4{font-family:'Jost',sans-serif;font-weight:600;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+    .d-pj-txt p{margin-top:10px;font-size:13px;line-height:1.65;opacity:.8}
+  }
+
   @media (max-width:1100px){
     .detail{display:flex;flex-direction:column;overflow-y:auto;padding-bottom:76px}
     .d-center{order:1}.d-right{order:2}.d-left{order:3}
@@ -498,6 +519,8 @@
     <div class="d-slider"><div class="d-track" id="d-track"></div></div>
     <h3 class="d-proj-title" id="d-proj-title"></h3>
     <p class="d-proj-desc" id="d-proj-desc"></p>
+    <!-- десктоп: стрічка проєктів «картинка + опис», гортається колесом після того, як платівка стала до лівого краю -->
+    <div class="d-strip-wrap"><div class="d-strip" id="d-strip"></div></div>
   </div>
 
   <div class="d-player">
@@ -1146,7 +1169,59 @@
       </button>`).join('');
     [...$('d-track').children].forEach(b => b.addEventListener('click', () => setProject(+b.dataset.k)));
     setProject(0);
+    // десктопна стрічка: картинка + назва + опис
+    $('d-strip').innerHTML = TEAM[i].projects.map((p, k) => `
+      <article class="d-pj">
+        <div class="d-pj-img" style="background:url('${p.img || `projects/${pad(i+1)}-${k+1}.jpg`}') center/cover no-repeat, ${TRACKS[(i + k + 3) % N].bg}"><b>${pad(k+1)} · ${p.t}</b></div>
+        <div class="d-pj-txt"><h4>${p.t}</h4><p>${p.d}</p></div>
+      </article>`).join('');
   }
+
+  // ── ДВОФАЗНИЙ СКРОЛ (десктоп): колесо спершу зсуває екран, поки платівка не стане біля лівого краю,
+  //    далі гортаються лише проєкти. s — загальна «прокрутка» в пікселях.
+  let hs = 0, hsTarget = 0, HX1 = 0, HXR = 0, HSTRIP = 0, hLoop = false;
+  const isDesk = () => innerWidth > 1100;
+  function measureH() {
+    detail.style.setProperty('--x', '0px'); detail.style.setProperty('--xr', '0px'); detail.style.setProperty('--xs', '0px');
+    if (!isDesk()) { HX1 = HXR = HSTRIP = 0; return; }
+    const W = innerWidth;
+    const disc = $('d-disc').getBoundingClientRect();
+    const cx = disc.left + disc.width / 2, r = disc.width / 2;
+    const rightLeft = $('d-kicker').getBoundingClientRect().left;
+    HX1 = Math.max(0, cx - W * 0.17);                       // центр платівки їде на 17% ширини
+    const wantLeft = Math.max(W * 0.17 + r * 0.9 + 64, W * 0.4);   // ім'я й проєкти — праворуч від платівки
+    HXR = Math.max(0, rightLeft - wantLeft);
+    HSTRIP = Math.max(0, $('d-strip').scrollWidth - (W - wantLeft) + 64);
+  }
+  function applyH() {
+    const p1 = Math.min(hs, HX1), k = HX1 ? p1 / HX1 : 0;
+    detail.style.setProperty('--x', p1.toFixed(1) + 'px');
+    detail.style.setProperty('--xr', (HXR * k).toFixed(1) + 'px');
+    detail.style.setProperty('--xs', Math.max(0, hs - HX1).toFixed(1) + 'px');
+    splitTitle();
+  }
+  function hTick() {
+    hs += (hsTarget - hs) * 0.14;
+    if (Math.abs(hsTarget - hs) < 0.3) hs = hsTarget;
+    applyH();
+    if (hs !== hsTarget && detailOpen) requestAnimationFrame(hTick); else hLoop = false;
+  }
+  function hGo(t) {
+    hsTarget = Math.max(0, Math.min(HX1 + HSTRIP, t));
+    if (!hLoop) { hLoop = true; requestAnimationFrame(hTick); }
+  }
+  function resetH(keepPhase1) {
+    measureH();
+    hsTarget = hs = keepPhase1 ? Math.min(hsTarget, HX1) : 0;
+    applyH();
+  }
+  detail.addEventListener('wheel', e => {
+    if (!detailOpen || !isDesk() || e.target.closest('.d-player')) return;
+    e.preventDefault();
+    const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    hGo(hsTarget + d * (e.deltaMode === 1 ? 30 : 1));
+  }, {passive:false});
+  window.addEventListener('resize', () => { if (detailOpen) resetH(true); });
   function setProject(k) {
     const list = TEAM[member].projects;
     proj = (k + list.length) % list.length;
@@ -1239,6 +1314,7 @@
     $('d-kicker').textContent = 'Хто ж це?';
     $('d-name').textContent = tm.name;
     renderProjects(i);
+    requestAnimationFrame(() => resetH(true));   // нова стрічка: платівка лишається, проєкти — з початку
     loadSong(i, true);
     clearTimeout(revealT);
     revealT = setTimeout(() => {
@@ -1255,7 +1331,8 @@
     if (innerWidth <= 1100) { t.style.removeProperty('--split'); return; }   // на вузьких фон суцільно жовтий
     const r = t.getBoundingClientRect(), h = detail.clientHeight - 76;
     const yc = r.top + r.height / 2;
-    const xs = innerWidth * (0.57 - 0.14 * yc / h);
+    const shift = parseFloat(detail.style.getPropertyValue('--x')) || 0;    // діагональ їде разом зі скролом
+    const xs = innerWidth * (0.57 - 0.14 * yc / h) - shift;
     const pct = Math.max(0, Math.min(100, (xs - r.left) / r.width * 100));
     t.style.setProperty('--split', pct.toFixed(2) + '%');
   }
@@ -1266,6 +1343,7 @@
     detailOpen = true;
     detail.classList.add('is-open');
     detail.setAttribute('aria-hidden', 'false');
+    hs = hsTarget = 0;
     selectMember(i);
   }
   function closeDetail() {
@@ -1275,6 +1353,8 @@
     status('');
     detail.classList.remove('is-open', 'is-revealed');
     detail.setAttribute('aria-hidden', 'true');
+    hs = hsTarget = 0;
+    setTimeout(applyH, 700);                      // повертаємо розкладку, коли екран уже згас
     target = Math.round(target) + Math.round(wrap(member - target));   // карусель стає на ту саму обкладинку
   }
   $('d-back').addEventListener('click', closeDetail);
