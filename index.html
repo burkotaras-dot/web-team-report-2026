@@ -1,0 +1,1372 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web team — Report 2026</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Jost:wght@500;600&family=Libre+Baskerville:ital@1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FBDF7E;
+    --bg-2:#FDE9A6;
+    --ink:#141414;
+    --label-ink:#1d1a10;
+    --cw:220px;      /* ширина обкладинки — виставляє JS */
+    --capH:76px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:radial-gradient(120% 90% at 40% 45%, var(--bg-2) 0%, var(--bg) 60%, #F6D468 100%) fixed;
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ═════════ ЕКРАН 1 · ЛОАДЕР (платівка потім стає героєм екрана 2) ═════════ */
+  .loader{
+    position:fixed;inset:0;z-index:1;
+    display:flex;align-items:center;justify-content:center;
+    pointer-events:none;
+  }
+  .stage{width:min(82.7vw, 103.8vh);aspect-ratio:760/640;padding:0 16px}
+  .stage svg{width:100%;height:100%;overflow:visible;display:block;will-change:transform}
+  .stage svg.is-morphing{transition:transform 1.3s cubic-bezier(.7,0,.15,1)}
+
+  .spin{transform-origin:320px 320px;animation:spin 1.8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .arm{transition:transform .9s cubic-bezier(.5,0,.2,1)}
+  .arm.is-tracking{transition:transform .25s linear}
+  .ui-fade{transition:opacity .5s ease}
+  .loader.is-hero .ui-fade{opacity:0}
+
+  .curve-txt{font-family:'Inter',sans-serif;fill:#fff}
+  .curve-top{font-size:46px;font-weight:500;letter-spacing:.5px}
+  .curve-sub{font-size:10px;font-weight:400;letter-spacing:1.2px;fill:rgba(255,255,255,.62)}
+  .curve-bottom{font-size:20px;font-weight:500;letter-spacing:9px;fill:rgba(255,255,255,.82);text-transform:uppercase}
+  .bottom-reveal{opacity:0;transition:opacity 1s ease}
+  .bottom-reveal.is-on{opacity:1}
+
+  .pct{font-family:'DM Mono',monospace;font-size:30px;font-weight:500;fill:var(--label-ink);letter-spacing:1px}
+  .pct-cap{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:3px;fill:rgba(29,26,16,.55)}
+  .label-ring{font-family:'DM Mono',monospace;font-size:8.5px;letter-spacing:2.6px;fill:rgba(29,26,16,.5)}
+
+  /* ═════════ ЕКРАН 2 · ОБКЛАДИНКИ НАВКОЛО ПЛАТІВКИ ═════════ */
+  .hero{
+    position:fixed;inset:0;z-index:2;
+    opacity:0;visibility:hidden;
+    transition:opacity .8s ease;
+    touch-action:none;user-select:none;-webkit-user-select:none;
+    cursor:grab;
+  }
+  .hero.is-on{opacity:1;visibility:visible}
+  .hero.is-drag{cursor:grabbing}
+
+  .top{position:absolute;left:0;right:0;top:0;z-index:300;display:flex;justify-content:space-between;align-items:center;padding:28px clamp(16px,4vw,56px)}
+  .logo{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-family:'Jost',sans-serif;font-weight:600;font-size:18px;letter-spacing:.3px}
+  .logo-disc{width:30px;height:30px;border-radius:50%;
+    background:radial-gradient(circle,#f4f4f4 0 2px,#F3C842 2.5px 6px,#141414 6.5px 100%);
+    box-shadow:inset 0 0 0 4px rgba(255,255,255,.05)}
+  .logo small{display:block;font-family:'DM Mono',monospace;font-weight:400;font-size:9px;letter-spacing:2.5px;opacity:.55;margin-top:1px}
+  .burger{width:40px;height:40px;border:0;background:none;cursor:pointer;display:grid;place-content:center;gap:5px}
+  .burger i{display:block;width:22px;height:1.6px;background:var(--ink);border-radius:2px}
+  .burger i:nth-child(2){width:16px;margin-left:6px}
+
+  .top-title{position:absolute;left:50%;transform:translateX(-50%);font-family:'Jost',sans-serif;font-weight:600;font-size:clamp(20px,2.2vw,36px);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;line-height:1}
+
+  .quote{position:absolute;width:280px;transform:translateY(-100%);transition:opacity .35s ease}
+  .quote .dash{display:block;width:22px;height:2px;background:var(--ink);margin-bottom:16px}
+  .quote p{font-family:'Libre Baskerville',serif;font-style:italic;font-size:13px;line-height:1.65;letter-spacing:1.5px}
+  .counter{position:absolute;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:5px;transform-origin:0 0;transform:rotate(-90deg) translateX(-100%);white-space:nowrap}
+
+  .cards{position:absolute;inset:0}
+  .card{
+    position:absolute;left:0;top:0;width:var(--cw);
+    background:#fff;border-radius:8px;overflow:hidden;
+    box-shadow:0 22px 44px -14px rgba(90,62,0,.35);
+    will-change:transform,opacity,filter;
+    cursor:pointer;
+  }
+  .cover{position:relative;width:100%;aspect-ratio:1;overflow:hidden}
+  .cover::after{ /* легкий «картонний» відблиск обкладинки */
+    content:"";position:absolute;inset:0;z-index:3;pointer-events:none;
+    background:linear-gradient(135deg,rgba(255,255,255,.22),transparent 40%,rgba(0,0,0,.12));
+  }
+  .cover-no{position:absolute;left:10px;top:9px;z-index:1;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;color:#fff;mix-blend-mode:difference}
+  .cover-band{position:absolute;left:12px;right:12px;bottom:10px;z-index:1;font-family:'Jost',sans-serif;font-weight:600;font-size:calc(var(--cw) * .1);line-height:1;letter-spacing:1px;text-transform:uppercase;color:#fff;mix-blend-mode:difference}
+  .cover-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2}
+  .cap{height:var(--capH);padding:14px 18px 0}
+  .cap .dash{display:block;width:16px;height:2px;background:var(--ink);margin-bottom:9px}
+  .cap b{display:block;font-family:'Jost',sans-serif;font-weight:600;font-size:12px;letter-spacing:2.2px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cap em{display:block;margin-top:3px;font-family:'Libre Baskerville',serif;font-size:12px;opacity:.7;white-space:nowrap}
+
+  .hint{position:absolute;right:clamp(16px,4vw,56px);bottom:28px;z-index:200;display:flex;align-items:center;gap:10px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;
+    padding:6px 6px 6px 16px;border-radius:12px;background:rgba(253,233,166,.75);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .hint button{width:32px;height:32px;border-radius:8px;border:1px solid rgba(20,20,20,.25);background:rgba(255,255,255,.35);cursor:pointer;display:grid;place-items:center;color:var(--ink)}
+  .hint button:hover{background:rgba(255,255,255,.7)}
+  .hint svg{width:12px;height:12px}
+
+  /* ═════════ ЕКРАН 3 · ХТО ЦЕ (трекліст · платівка з фото · проєкти · плеєр) ═════════ */
+  .detail{
+    position:fixed;inset:0;z-index:40;
+    display:grid;grid-template-columns:minmax(300px,30vw) 1fr minmax(330px,32vw);grid-template-rows:1fr 76px;
+    background:var(--bg);color:var(--ink);
+    opacity:0;visibility:hidden;transform:scale(1.02);
+    transition:opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1), visibility 0s linear .7s;
+  }
+  .detail.is-open{opacity:1;visibility:visible;transform:none;transition:opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1)}
+  .detail::before{ /* темна ліва половина з діагональним зрізом, як на скетчі */
+    content:"";position:absolute;inset:0 0 76px 0;background:#141414;
+    clip-path:polygon(0 0, 57% 0, 43% 100%, 0 100%);
+  }
+  .d-top{position:absolute;left:0;right:0;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:28px clamp(16px,3vw,48px)}
+  .d-top .logo{color:#FDE9A6}
+  /* гурт — пісня; заголовок перетинає діагональ, тому колір міняється рівно по лінії зрізу:
+     світлий на темному, темний на жовтому (--split рахує JS) */
+  .d-top .d-title{
+    --split:100%;
+    font-size:clamp(16px,1.7vw,28px);
+    color:transparent;-webkit-background-clip:text;background-clip:text;
+    background-image:linear-gradient(to right,#FDE9A6 var(--split),#141414 var(--split));
+  }
+  .d-title i{font-style:normal;margin:0 .4em}
+  .d-step{margin-left:auto;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:3px}
+
+  .d-left{position:relative;z-index:2;color:#FDE9A6;padding:104px 28px 20px clamp(16px,3vw,48px);display:flex;flex-direction:column;min-height:0}
+  .d-side{margin-bottom:14px}
+  .d-side span{display:block;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:rgba(253,233,166,.55)}
+  .d-list{list-style:none;overflow-y:auto;min-height:0;margin:0 -12px;scrollbar-width:none}
+  .d-list::-webkit-scrollbar{display:none}
+  .d-row{position:relative;width:100%;display:grid;grid-template-columns:22px 40px 1fr auto;align-items:center;gap:14px;padding:9px 12px;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
+  .d-row::before{content:"";position:absolute;inset:2px 0;border-radius:8px;background:#1f1f1f;transform:skewX(-10deg);opacity:0;transition:opacity .25s ease}
+  .d-row:hover::before{opacity:.6}
+  .d-row.is-active::before{opacity:1}
+  .d-row > *{position:relative}
+  .d-row-no{font-family:'DM Mono',monospace;font-size:11px;opacity:.5}
+  .d-row-img{width:40px;height:40px;border-radius:6px;background-size:cover;background-position:center;box-shadow:0 6px 14px rgba(0,0,0,.45)}
+  .d-row-txt b{display:flex;align-items:center;gap:7px;font-family:'Jost',sans-serif;font-weight:500;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .d-row-txt em{display:block;margin-top:1px;font-style:normal;font-size:11px;opacity:.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .d-row-dur{font-family:'DM Mono',monospace;font-size:11px;opacity:.5}
+  .d-row-play{width:0;height:0;border-left:6px solid #F9D45C;border-top:4px solid transparent;border-bottom:4px solid transparent;display:none}
+  .d-row.is-active .d-row-play{display:inline-block}
+  .d-row.is-active .d-row-no,.d-row.is-active .d-row-dur{opacity:1}
+  .d-row.is-active .d-row-dur{color:#F9D45C}
+
+  .d-center{position:relative;z-index:1;display:grid;place-items:center;min-width:0}
+  .d-disc{width:min(100%, 72vh);aspect-ratio:1;margin-top:40px}
+  .d-disc svg{width:100%;height:100%;overflow:visible;display:block}
+  .d-spin{transform-origin:320px 320px;animation:spin 1.8s linear infinite;animation-play-state:paused}
+  .detail.is-playing .d-spin{animation-play-state:running}
+  .d-arm{transform-origin:0 0;transition:transform 1s cubic-bezier(.5,0,.2,1);cursor:grab;touch-action:none}
+  .d-arm.is-tracking{transition:transform .3s linear}
+  .d-arm.is-drag{transition:none;cursor:grabbing}
+  .d-photo{opacity:0;transition:opacity .9s ease}
+  .detail.is-revealed .d-photo{opacity:1}
+  .d-mystery{transition:opacity .5s ease}
+  .detail.is-revealed .d-mystery{opacity:0}
+  .detail.no-anim .d-photo,.detail.no-anim .d-mystery,.detail.no-anim .d-name{transition:none !important}
+
+  .d-right{position:relative;z-index:2;padding:104px clamp(16px,3vw,48px) 20px 12px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow-y:auto;scrollbar-width:none}
+  .d-right::-webkit-scrollbar{display:none}
+  /* вміст правої колонки — по вертикальному центру; auto-відступи не обрізають верх, коли вмісту багато */
+  .d-right > :first-child, .d-left > :first-child{margin-top:auto}
+  .d-right > :last-child,  .d-left > :last-child{margin-bottom:auto}
+  .d-kicker{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;opacity:.6}
+  .d-name{margin-top:10px;font-family:'Jost',sans-serif;font-weight:600;font-size:clamp(28px,2.8vw,44px);line-height:1;letter-spacing:.04em;text-transform:uppercase;transition:opacity .5s ease, filter .5s ease}
+  .detail:not(.is-revealed) .d-name{filter:blur(10px);opacity:.5}
+  .d-role{margin-top:8px;font-family:'Libre Baskerville',serif;font-style:italic;font-size:14px;opacity:.75}
+  .d-fav{margin-top:18px;display:flex;align-items:center;gap:10px;font-size:13px}
+  .d-fav i{width:32px;height:32px;border-radius:4px;background-size:cover;background-position:center;flex:none}
+  .d-fav span b{display:block;font-family:'Jost',sans-serif;font-weight:600;letter-spacing:1px;text-transform:uppercase;font-size:11px}
+  .d-fav span em{font-family:'Libre Baskerville',serif;font-size:12px;opacity:.7}
+  .d-proj-head{margin-top:30px;display:flex;justify-content:space-between;align-items:center}
+  .d-proj-head span{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;opacity:.6}
+  .d-arrows{display:flex;gap:8px}
+  .d-arrows button{width:32px;height:32px;border-radius:8px;border:1px solid rgba(20,20,20,.25);background:rgba(255,255,255,.4);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+  .d-arrows button:hover{background:rgba(255,255,255,.75)}
+  .d-arrows svg{width:12px;height:12px}
+  .d-slider{margin-top:14px;overflow:hidden;margin-right:calc(-1 * clamp(16px,3vw,48px))}
+  .d-slider{cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+  .d-slider.is-drag{cursor:grabbing}
+  .d-slider.is-drag .d-track{transition:none}
+  .d-slider.is-drag .d-slide{pointer-events:none}
+  .d-track{display:flex;gap:14px;transition:transform .55s cubic-bezier(.2,.7,.2,1)}
+  .d-slide{flex:none;width:clamp(150px,13vw,200px);border:0;padding:0;background:none;cursor:pointer;text-align:left;font:inherit;color:inherit}
+  .d-slide-img{position:relative;display:block;aspect-ratio:1;border-radius:8px;overflow:hidden;background-size:cover;background-position:center;box-shadow:0 14px 30px -12px rgba(90,62,0,.45);opacity:.55;transform:scale(.94);transition:opacity .35s ease, transform .35s ease}
+  .d-slide-img b{position:absolute;left:12px;bottom:10px;right:12px;font-family:'Jost',sans-serif;font-weight:600;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#fff;mix-blend-mode:difference}
+  .d-slide.is-active .d-slide-img{opacity:1;transform:none}
+  .d-proj-title{margin-top:18px;font-family:'Jost',sans-serif;font-weight:600;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+  .d-proj-desc{margin-top:8px;font-size:13px;line-height:1.65;opacity:.8;max-width:440px}
+
+  .d-player{
+    grid-column:1/-1;position:relative;z-index:3;
+    display:grid;grid-template-columns:44px auto 1fr auto minmax(0,240px) auto;align-items:center;gap:16px;
+    background:#141414;color:#FDE9A6;padding:0 clamp(16px,3vw,32px);
+  }
+  /* «назад» — у шапці, на місці колишнього логотипа */
+  .d-back{position:absolute;left:0;top:0;width:76px;height:76px;border:0;border-radius:0;background:#FDE9A6;color:#141414;cursor:pointer;display:grid;place-items:center;transition:background .2s ease}
+  .d-back:hover{background:#F9D45C}
+  .d-back svg{width:14px;height:14px}
+  .d-play{width:44px;height:44px;border-radius:50%;border:1px solid rgba(253,233,166,.3);background:none;color:#F9D45C;cursor:pointer;display:grid;place-items:center}
+  .d-play:hover{background:rgba(253,233,166,.08)}
+  .d-play svg{width:14px;height:14px}
+  .d-time{font-family:'DM Mono',monospace;font-size:11px;opacity:.7;min-width:34px}
+  .d-viz{height:44px;display:flex;align-items:flex-end;gap:2px;cursor:pointer;min-width:0}
+  .d-viz i{flex:1;min-width:1px;background:#3a3a3a;border-radius:1px;transform-origin:bottom;transition:background .15s linear}
+  .d-viz i.is-played{background:#F9D45C}
+  .d-now{min-width:0;font-size:12px;line-height:1.35}
+  .d-now b{display:block;font-family:'Jost',sans-serif;font-weight:600;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .d-now span{opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .d-mute{width:44px;height:44px;border:0;background:none;color:inherit;cursor:pointer;display:grid;place-items:center;opacity:.7}
+  .d-mute:hover{opacity:1}
+  .d-mute svg{width:16px;height:16px}
+  .d-vol{display:flex;align-items:center;gap:4px}
+  .d-vol-range{
+    --v:80%;
+    -webkit-appearance:none;appearance:none;width:96px;height:4px;border-radius:2px;cursor:pointer;
+    background:linear-gradient(to right,#F9D45C 0 var(--v),#3a3a3a var(--v) 100%);
+  }
+  .d-vol-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#FDE9A6;border:0;box-shadow:0 0 0 3px rgba(249,212,92,.2);transition:transform .15s ease}
+  .d-vol-range::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#FDE9A6;border:0}
+  .d-vol-range::-moz-range-track{background:transparent}
+  .d-vol-range:hover::-webkit-slider-thumb{transform:scale(1.15)}
+  .d-vol-range:focus-visible{outline:1px solid rgba(249,212,92,.6);outline-offset:6px}
+  .d-status{position:absolute;left:50%;top:-30px;transform:translateX(-50%);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;color:#141414;background:rgba(253,233,166,.9);padding:5px 10px;border-radius:6px;opacity:0;transition:opacity .3s ease;pointer-events:none;white-space:nowrap}
+  .d-status.is-on{opacity:1}
+
+  @media (max-width:1100px){
+    .detail{display:flex;flex-direction:column;overflow-y:auto;padding-bottom:76px}
+    .d-center{order:1}.d-right{order:2}.d-left{order:3}
+    .d-center,.d-right,.d-left{flex:none}
+    .detail::before{display:none}
+    .d-top{position:absolute}
+    .d-top .logo > span:last-child{display:none}
+    .d-top .d-title{--split:0%;font-size:clamp(14px,4vw,20px);white-space:normal;text-align:center;max-width:62vw;line-height:1.2}
+    .d-center{padding:72px 16px 0}
+    .d-disc{width:min(100%, 560px);margin:0 auto}
+    .d-right{padding:24px 16px;overflow:visible}
+    .d-slider{margin-right:-16px}
+    .d-left{background:#141414;padding:24px 16px 32px}
+    .d-list{overflow:visible}
+    .d-player{position:fixed;left:0;right:0;bottom:0;height:64px;grid-template-columns:40px 1fr auto;gap:10px;padding:0 16px}
+    .d-vol-range{width:72px}
+    .d-back{width:64px;height:64px;background:#141414;color:#FDE9A6}
+    .d-back:hover{background:#2a2a2a}
+    .d-time,.d-now{display:none}
+  }
+
+  /* ═════════ МЕНЮ ═════════ */
+  .burger i{transition:transform .35s ease, opacity .2s ease, width .35s ease, margin .35s ease}
+  .burger[aria-expanded="true"] i:nth-child(1){transform:translateY(6.6px) rotate(45deg)}
+  .burger[aria-expanded="true"] i:nth-child(2){opacity:0}
+  .burger[aria-expanded="true"] i:nth-child(3){transform:translateY(-6.6px) rotate(-45deg)}
+
+  .menu{position:fixed;inset:0;z-index:50;pointer-events:none}
+  .menu-backdrop{position:absolute;inset:0;background:rgba(20,20,20,.35);opacity:0;transition:opacity .45s ease}
+  .menu-panel{
+    position:absolute;top:0;right:0;bottom:0;width:max(50vw, min(100%, 460px));
+    background:#141414;color:#FDE9A6;
+    transform:translateX(100%);transition:transform .55s cubic-bezier(.7,0,.2,1);
+    display:flex;flex-direction:column;padding:28px clamp(24px,4vw,64px) 24px;overflow-y:auto;
+  }
+  .menu.is-open{pointer-events:auto}
+  .menu.is-open .menu-backdrop{opacity:1}
+  .menu.is-open .menu-panel{transform:none}
+
+  .menu-head{display:flex;justify-content:space-between;align-items:center;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;opacity:.6}
+  .menu-close{width:32px;height:32px;border-radius:8px;border:1px solid rgba(253,233,166,.25);background:none;color:inherit;cursor:pointer;display:grid;place-items:center}
+  .menu-close:hover{background:rgba(253,233,166,.08)}
+  .menu-close svg{width:12px;height:12px}
+  .menu-title{margin:26px 0 18px;font-family:'Jost',sans-serif;font-weight:600;font-size:30px;letter-spacing:.12em;text-transform:uppercase;color:#FDE9A6}
+
+  .menu-list{list-style:none;display:flex;flex-direction:column}
+  .menu-item{
+    width:calc(100% + 24px);display:grid;grid-template-columns:32px clamp(64px,7vw,104px) 1fr 14px;align-items:center;gap:clamp(14px,1.8vw,26px);
+    padding:10px 12px;margin:0 -12px;border:0;border-radius:10px;background:none;color:inherit;
+    text-align:left;cursor:pointer;font:inherit;
+    opacity:0;transform:translateX(24px);
+    transition:opacity .4s ease var(--d), transform .5s cubic-bezier(.2,.7,.2,1) var(--d), background .2s ease;
+  }
+  .menu.is-open .menu-item{opacity:1;transform:none}
+  .menu-item:hover{background:rgba(253,233,166,.07)}
+  .menu-item:focus{outline:none}
+  .menu-item:focus-visible{outline:1px solid rgba(249,212,92,.5);outline-offset:-1px}
+  .menu-no{font-family:'DM Mono',monospace;font-size:11px;letter-spacing:1px;opacity:.5}
+  .menu-thumb{width:100%;aspect-ratio:1;border-radius:6px;background-size:cover;background-position:center;box-shadow:0 8px 18px rgba(0,0,0,.45)}
+  .menu-txt b{display:block;font-family:'Jost',sans-serif;font-weight:600;font-size:clamp(20px,2.5vw,40px);line-height:1.05;letter-spacing:.06em;text-transform:uppercase;text-wrap:balance}
+  .menu-txt em{display:block;margin-top:2px;font-family:'Libre Baskerville',serif;font-size:12px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .menu-eq{display:flex;align-items:flex-end;gap:2px;height:12px;opacity:0}
+  .menu-eq i{width:2px;background:#F9D45C;border-radius:1px;animation:eq 0.9s ease-in-out infinite}
+  .menu-eq i:nth-child(2){animation-delay:-.3s}
+  .menu-eq i:nth-child(3){animation-delay:-.6s}
+  @keyframes eq{0%,100%{height:3px}50%{height:12px}}
+  .menu-item.is-active{color:#F9D45C}
+  .menu-item.is-active .menu-no{opacity:1}
+  .menu-item.is-active .menu-eq{opacity:1}
+  .menu-foot{margin-top:auto;padding-top:24px;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;opacity:.4}
+
+  @media (max-width:760px){
+    .d-vol-range{display:none}   /* на телефоні гучність — кнопками самого телефона */
+    .menu-panel{padding:24px 16px}
+    .logo > span:last-child{display:none}   /* на телефоні в шапці лишається диск-логотип, щоб не тиснути на заголовок */
+    .quote{width:220px !important}
+    .hint span{display:none}
+    .hint{padding:6px}
+    .cap{padding:10px 12px 0}
+    .cap b{font-size:10px;letter-spacing:1.6px}
+    .cap em{font-size:10px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .spin{animation-duration:6s}
+    .arm,.arm.is-tracking{transition:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- ═════════ ЕКРАН 1 ═════════ -->
+<div class="loader" id="loader" role="progressbar" aria-label="Завантаження" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="stage">
+    <svg id="disc-svg" viewBox="0 0 760 640" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="g-vinyl" cx="50%" cy="50%" r="50%">
+          <stop offset="0"   stop-color="#2a2a2a"/>
+          <stop offset=".55" stop-color="#1a1a1a"/>
+          <stop offset=".97" stop-color="#121212"/>
+          <stop offset="1"   stop-color="#2b2b2b"/>
+        </radialGradient>
+        <radialGradient id="g-label" cx="45%" cy="40%" r="60%">
+          <stop offset="0" stop-color="#FCE07C"/>
+          <stop offset="1" stop-color="#F3C842"/>
+        </radialGradient>
+        <linearGradient id="g-metal" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#1c1c1c"/>
+          <stop offset=".45" stop-color="#5a5a5a"/>
+          <stop offset="1" stop-color="#151515"/>
+        </linearGradient>
+        <filter id="f-shadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="-14" dy="22" stdDeviation="18" flood-color="#6b4a00" flood-opacity=".35"/>
+        </filter>
+        <filter id="f-arm-shadow" x="-50%" y="-20%" width="200%" height="140%">
+          <feDropShadow dx="-8" dy="12" stdDeviation="6" flood-color="#5a3d00" flood-opacity=".35"/>
+        </filter>
+        <filter id="f-blur"><feGaussianBlur stdDeviation="14"/></filter>
+        <filter id="f-soft"><feGaussianBlur stdDeviation="3"/></filter>
+        <filter id="f-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter>
+        <clipPath id="clip-record"><circle cx="320" cy="320" r="290"/></clipPath>
+        <path id="arc-top"    d="M 108 320 A 212 212 0 0 1 532 320"/>
+        <path id="arc-sub"    d="M 132 320 A 188 188 0 0 1 508 320"/>
+        <path id="arc-bottom" d="M 96 320 A 224 224 0 0 0 544 320"/>
+        <path id="arc-label"  d="M 320 320 m -84 0 a 84 84 0 1 1 168 0 a 84 84 0 1 1 -168 0"/>
+      </defs>
+
+      <!-- прогрес: кільце-шкала навколо платівки -->
+      <g class="ui-fade">
+        <circle cx="320" cy="320" r="312" fill="none" stroke="rgba(20,20,20,.10)" stroke-width="3"/>
+        <circle id="ring" cx="320" cy="320" r="312" fill="none" stroke="#141414" stroke-width="3"
+                stroke-linecap="round" transform="rotate(-90 320 320)"
+                stroke-dasharray="1960.35" stroke-dashoffset="1960.35"/>
+        <g id="ticks"></g>
+      </g>
+
+      <!-- платівка -->
+      <g filter="url(#f-shadow)"><circle cx="320" cy="320" r="290" fill="url(#g-vinyl)"/></g>
+      <g clip-path="url(#clip-record)">
+        <g id="grooves"></g>
+        <circle id="played" class="ui-fade" cx="320" cy="320" r="284" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="0"/>
+        <g filter="url(#f-blur)" opacity=".9">
+          <path d="M320 320 L 120 40 L 250 10 Z"  fill="#fff" opacity=".09"/>
+          <path d="M320 320 L 520 600 L 390 630 Z" fill="#fff" opacity=".07"/>
+          <path d="M320 320 L 620 260 L 610 380 Z" fill="#fff" opacity=".035"/>
+        </g>
+      </g>
+      <circle cx="320" cy="320" r="140" fill="#1b1b1b"/>
+      <circle cx="320" cy="320" r="140" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="1"/>
+      <circle cx="320" cy="320" r="96" fill="url(#g-label)"/>
+      <circle cx="320" cy="320" r="92" fill="none" stroke="rgba(29,26,16,.12)" stroke-width="1"/>
+      <g class="spin">
+        <text class="label-ring"><textPath href="#arc-label">SIDE A · 33⅓ RPM · WEB TEAM · SIDE A · 33⅓ RPM · WEB TEAM ·</textPath></text>
+      </g>
+      <text class="pct-cap ui-fade" x="320" y="290" text-anchor="middle">LOADING</text>
+      <circle cx="320" cy="320" r="6.5" fill="#f4f4f4"/>
+      <circle cx="320" cy="320" r="6.5" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="1"/>
+      <text class="pct ui-fade" id="pct" x="320" y="365" text-anchor="middle">000</text>
+
+      <text class="curve-txt curve-top"><textPath href="#arc-top" startOffset="50%" text-anchor="middle">Web team</textPath></text>
+      <text class="curve-txt curve-sub"><textPath href="#arc-sub" startOffset="50%" text-anchor="middle">Вгадай вебівця за музичними вподобаннями</textPath></text>
+      <text class="curve-txt curve-bottom bottom-reveal ui-fade" id="bottom-txt"><textPath href="#arc-bottom" startOffset="50%" text-anchor="middle">Report · 2026</textPath></text>
+
+      <circle id="needle-glow" class="ui-fade" cx="0" cy="0" r="5" fill="#FBDF7E" opacity="0" filter="url(#f-glow)"/>
+
+      <!-- тонарм -->
+      <g class="ui-fade" transform="translate(680 90)" filter="url(#f-arm-shadow)">
+        <g class="arm" id="arm" style="transform:rotate(9.4deg)">
+          <rect x="-15" y="-74" width="30" height="34" rx="4" fill="#1e1e1e"/>
+          <rect x="-15" y="-74" width="30" height="5" rx="2" fill="#3b3b3b"/>
+          <rect x="-5" y="-42" width="10" height="30" fill="url(#g-metal)"/>
+          <rect x="-4" y="0" width="8" height="378" rx="4" fill="url(#g-metal)"/>
+          <rect x="-6" y="370" width="12" height="14" rx="2" fill="#2a2a2a"/>
+          <path d="M -13 384 h 26 l 3 46 h -32 Z" fill="#1d1d24"/>
+          <circle cx="0" cy="396" r="2.6" fill="#555"/>
+          <circle cx="0" cy="406" r="2.6" fill="#555"/>
+          <circle cx="0" cy="416" r="2.6" fill="#555"/>
+          <path d="M 13 392 h 30 v 4 h -30 Z" fill="#2a2a2a"/>
+        </g>
+        <rect x="-26" y="-26" width="52" height="52" rx="6" fill="#262626"/>
+        <circle cx="0" cy="0" r="18" fill="#3a3a3a"/>
+        <circle cx="0" cy="0" r="18" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="1"/>
+        <circle cx="-6" cy="-6" r="5" fill="rgba(255,255,255,.12)"/>
+      </g>
+    </svg>
+  </div>
+</div>
+
+<!-- ═════════ ЕКРАН 2 ═════════ -->
+<section class="hero" id="hero" aria-label="Report 2026 — 10 треків року">
+  <header class="top">
+    <a class="logo" href="#"><span class="logo-disc"></span><span>Web team<small>REPORT 2026</small></span></a>
+    <h1 class="top-title">Report 2026</h1>
+    <button class="burger" id="burger" aria-label="Меню" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
+  </header>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="quote" id="quote"><i class="dash"></i><p id="quote-txt"></p></div>
+  <div class="counter" id="counter">01 / 10</div>
+
+
+  <div class="hint">
+    <span>Scroll to spin · click to reveal</span>
+    <button id="prev" aria-label="Попередня обкладинка">
+      <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg>
+    </button>
+    <button id="next" aria-label="Наступна обкладинка">
+      <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6 4.5 9.5"/></svg>
+    </button>
+  </div>
+</section>
+
+<!-- ═════════ МЕНЮ · ТРЕКЛІСТ (10 обкладинок) ═════════ -->
+<nav class="menu" id="menu" aria-label="Трекліст" aria-hidden="true">
+  <div class="menu-backdrop" id="menu-backdrop"></div>
+  <div class="menu-panel">
+    <div class="menu-head">
+      <span>Tracklist · 10</span>
+      <button class="menu-close" id="menu-close" aria-label="Закрити меню">
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>
+      </button>
+    </div>
+    <h2 class="menu-title">Report 2026</h2>
+    <ol class="menu-list" id="menu-list"></ol>
+    <p class="menu-foot">Web team · Side A</p>
+  </div>
+</nav>
+
+<!-- ═════════ ЕКРАН 3 · ХТО ЦЕ ═════════ -->
+<section class="detail" id="detail" aria-label="Хто обрав цей альбом" aria-hidden="true">
+  <header class="d-top">
+    <button class="d-back" id="d-back" aria-label="Назад до обкладинок">
+      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7H2M6 3 2 7l4 4"/></svg>
+    </button>
+    <span class="top-title d-title" id="d-title"></span>
+    <span class="d-step" id="d-step">01 / 10</span>
+  </header>
+
+  <aside class="d-left">
+    <div class="d-side"><span>10 альбомів · 10 вебівців</span></div>
+    <ol class="d-list" id="d-list"></ol>
+  </aside>
+
+  <div class="d-center">
+    <div class="d-disc" id="d-disc"></div>
+  </div>
+
+  <div class="d-right">
+    <span class="d-kicker" id="d-kicker">Хто ж це?</span>
+    <h2 class="d-name" id="d-name"></h2>
+    <div class="d-proj-head">
+      <span>Проєкти</span>
+      <div class="d-arrows">
+        <button id="d-prev" aria-label="Попередній проєкт"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2.5 4 6l3.5 3.5"/></svg></button>
+        <button id="d-next" aria-label="Наступний проєкт"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5 8 6 4.5 9.5"/></svg></button>
+      </div>
+    </div>
+    <div class="d-slider"><div class="d-track" id="d-track"></div></div>
+    <h3 class="d-proj-title" id="d-proj-title"></h3>
+    <p class="d-proj-desc" id="d-proj-desc"></p>
+  </div>
+
+  <div class="d-player">
+    <div class="d-status" id="d-status"></div>
+    <button class="d-play" id="d-play" aria-label="Грати"></button>
+    <span class="d-time" id="d-cur">0:00</span>
+    <div class="d-viz" id="d-viz" aria-label="Перемотати"></div>
+    <span class="d-time" id="d-dur">0:30</span>
+    <div class="d-now" id="d-now"></div>
+    <div class="d-vol">
+      <button class="d-mute" id="d-mute" aria-label="Вимкнути звук"></button>
+      <input class="d-vol-range" id="d-vol" type="range" min="0" max="1" step="0.01" value="0.8" aria-label="Гучність">
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  /* ─────────────────── СПІЛЬНЕ ─────────────────── */
+  const C = 320, R_OUT = 282, R_IN = 146;
+  const PIVOT = {x:680, y:90}, ARM = 430;
+  const D = Math.hypot(PIVOT.x - C, PIVOT.y - C);
+  const BASE = Math.atan2(C - PIVOT.y, C - PIVOT.x) * 180 / Math.PI;
+  const REST = 9.4;
+  const $ = id => document.getElementById(id);
+
+  // доріжки + кілька відблисків-дуг, щоб обертання було видно
+  const grooves = $('grooves');
+  let gh = '';
+  for (let r = 146; r <= 286; r += 2.2) {
+    const a = (0.035 + Math.random() * 0.05).toFixed(3);
+    gh += `<circle cx="${C}" cy="${C}" r="${r.toFixed(1)}" fill="none" stroke="rgba(255,255,255,${a})" stroke-width=".6"/>`;
+  }
+  [176, 214, 252].forEach(r => gh += `<circle cx="${C}" cy="${C}" r="${r}" fill="none" stroke="rgba(0,0,0,.55)" stroke-width="2.2"/>`);
+  const arc = (r, a1, a2) => {
+    const p = a => [C + r*Math.cos(a*Math.PI/180), C + r*Math.sin(a*Math.PI/180)];
+    const [x1,y1] = p(a1), [x2,y2] = p(a2);
+    return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  };
+  gh += `<g filter="url(#f-soft)">`;
+  [[268,-20,25,.10],[232,160,195,.08],[196,70,100,.07],[160,250,275,.06],[278,120,140,.06]]
+    .forEach(([r,a1,a2,o]) => gh += `<path d="${arc(r,a1,a2)}" fill="none" stroke="rgba(255,255,255,${o})" stroke-width="5" stroke-linecap="round"/>`);
+  gh += `</g>`;
+  grooves.innerHTML = gh;
+
+  /* ─────────────────── ЕКРАН 1 · ЛОАДЕР ─────────────────── */
+  const t = $('ticks');
+  let th = '';
+  for (let i = 0; i < 60; i++) {
+    const ang = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    const r1 = 320, r2 = i % 5 ? 325 : 331;
+    th += `<line x1="${C + r1*Math.cos(ang)}" y1="${C + r1*Math.sin(ang)}" x2="${C + r2*Math.cos(ang)}" y2="${C + r2*Math.sin(ang)}" stroke="rgba(20,20,20,${i % 5 ? .18 : .35})" stroke-width="1.2"/>`;
+  }
+  t.innerHTML = th;
+  const tickEls = t.querySelectorAll('line');
+
+  const ring = $('ring'), LEN = 2 * Math.PI * 312;
+  const pctEl = $('pct'), arm = $('arm'), played = $('played'), glow = $('needle-glow'), loader = $('loader');
+
+  const armAngle = r => BASE - Math.acos((D*D + ARM*ARM - r*r) / (2*D*ARM)) * 180 / Math.PI - 90;
+  const needlePos = deg => {
+    const a = (deg + 90) * Math.PI / 180;
+    return {x: PIVOT.x + ARM*Math.cos(a), y: PIVOT.y + ARM*Math.sin(a)};
+  };
+
+  function renderProgress(p) {
+    const r = R_OUT - (R_OUT - R_IN) * p;
+    const deg = armAngle(r);
+    arm.style.transform = `rotate(${deg.toFixed(2)}deg)`;
+    const n = needlePos(deg);
+    glow.setAttribute('cx', n.x.toFixed(1));
+    glow.setAttribute('cy', n.y.toFixed(1));
+    const w = R_OUT - r;
+    played.setAttribute('r', (r + w/2).toFixed(1));
+    played.setAttribute('stroke-width', w.toFixed(1));
+    ring.setAttribute('stroke-dashoffset', (LEN * (1 - p)).toFixed(1));
+    const lit = Math.round(p * 60);
+    tickEls.forEach((el, i) => el.setAttribute('stroke', i < lit ? '#141414' : `rgba(20,20,20,${i % 5 ? .18 : .35})`));
+    const v = Math.round(p * 100);
+    pctEl.textContent = String(v).padStart(3, '0');
+    loader.setAttribute('aria-valuenow', v);
+  }
+
+  const DURATION = 3600;
+  let pageLoaded = document.readyState === 'complete';
+  window.addEventListener('load', () => pageLoaded = true);
+
+  setTimeout(() => {
+    arm.style.transform = `rotate(${armAngle(R_OUT).toFixed(2)}deg)`;
+    $('bottom-txt').classList.add('is-on');
+  }, 250);
+
+  setTimeout(() => {
+    arm.classList.add('is-tracking');
+    glow.setAttribute('opacity', '.9');
+    const t0 = performance.now();
+    let p = 0;
+    (function tick(now) {
+      const k = Math.min(1, (now - t0) / DURATION);
+      const eased = 1 - Math.pow(1 - k, 2.2);
+      const stutter = Math.sin(k * 18) * 0.012 * (1 - k);
+      let target = Math.min(1, Math.max(p, eased + stutter));
+      if (!pageLoaded) target = Math.min(target, 0.92);
+      p += (target - p) * 0.18;
+      if (target >= 1 && p > 0.998) p = 1;
+      renderProgress(p);
+      if (p < 1) requestAnimationFrame(tick);
+      else finishLoader();
+    })(t0);
+  }, 1200);
+
+  renderProgress(0);
+  arm.style.transform = `rotate(${REST}deg)`;
+
+  /* ─────────────────── ПЕРЕХІД: ПЛАТІВКА ЇДЕ ВНИЗ І СТАЄ ГЕРОЄМ ─────────────────── */
+  const svg = $('disc-svg');
+  let heroMode = false;
+
+  function finishLoader() {
+    setTimeout(() => {
+      glow.setAttribute('opacity', '0');
+      arm.classList.remove('is-tracking');
+      arm.style.transform = `rotate(${REST}deg)`;
+    }, 300);
+    setTimeout(() => loader.classList.add('is-hero'), 900);      // гасимо шкалу, тонарм, відсотки
+    setTimeout(() => {
+      heroMode = true;
+      layout();
+      svg.classList.add('is-morphing');
+      placeDisc();
+    }, 1250);
+    setTimeout(() => {
+      svg.classList.remove('is-morphing');
+      $('hero').classList.add('is-on');
+      rot = -4.5;                // обкладинки «викручуються» з-під платівки
+      target = 0;
+      startLoop();
+      setTimeout(() => whooshReady = true, 2200);   // під час «викручування» шуршання не потрібне
+    }, 2300);
+  }
+
+  /* ─────────────────── ЕКРАН 2 · КАРУСЕЛЬ ОБКЛАДИНОК ─────────────────── */
+  // img — справжня обкладинка з теки covers/ (якщо файлу немає, лишається намальований фон bg)
+  const TRACKS = [
+    {t:'Linkin Park', s:'Hybrid Theory · 2000', img:'linkin-park.jpg',
+     q:'A debut that became one of the best-selling albums of the century.',
+     bg:'radial-gradient(circle at 70% 30%, #d8d2c4 0 18%, transparent 18.5%), repeating-linear-gradient(90deg,#9a9486 0 2px,#c9c3b4 2px 9px)'},
+    {t:'Metallica', s:'Master of Puppets · 1986', img:'metallica.jpg',
+     q:'The first metal record added to the US National Recording Registry.',
+     bg:'repeating-linear-gradient(0deg,#141414 0 6px,#5b1a14 6px 10px), linear-gradient(#2a0d0a,#7a2418)'},
+    {t:'Thirty Seconds to Mars', s:'A Beautiful Lie · 2005', img:'thirty-seconds-to-mars.jpg',
+     q:'The record that took the band from cult status to stadiums.',
+     bg:'repeating-radial-gradient(circle at 50% 50%, #141414 0 7px, #c7c7c7 7px 14px)'},
+    {t:'Nirvana', s:'Nevermind · 1991', img:'nirvana.jpg',
+     q:'The album that pulled grunge out of Seattle and into the mainstream.',
+     bg:'radial-gradient(circle at 50% 110%, #4fb3d9 0 45%, transparent 45.5%), linear-gradient(#1c6f9c,#0b3d5e)'},
+    {t:'Queen', s:'A Night at the Opera · 1975', img:'queen.jpg',
+     q:'Home of Bohemian Rhapsody — six minutes nobody wanted to cut.',
+     bg:'conic-gradient(from 45deg at 50% 50%, #c9a24a 0 25%, #f4efe2 0 50%, #c9a24a 0 75%, #f4efe2 0)'},
+    {t:'Muse', s:'Black Holes and Revelations · 2006', img:'muse.jpg',
+     q:'Space-rock with a stadium-sized heart.',
+     bg:'radial-gradient(circle at 50% 50%, #e8542b 0 22%, transparent 22.5%), radial-gradient(#ffffff 1px, transparent 1.6px) 0 0/14px 14px, #1a1030'},
+    {t:'Red Hot Chili Peppers', s:'Californication · 1999', img:'rhcp.jpg',
+     q:'The band\'s best-selling studio album.',
+     bg:'radial-gradient(circle at 50% 70%, #f7c35c 0 26%, transparent 26.5%), linear-gradient(#5aa9d6 0 55%, #2f7fb0 55%)'},
+    {t:'Foo Fighters', s:'The Colour and the Shape · 1997', img:'foo-fighters.jpg',
+     q:'The first Foo Fighters record made as a full band.',
+     bg:'repeating-linear-gradient(135deg,#e85d9b 0 18px,#f3e9dc 18px 36px)'},
+    {t:'Green Day', s:'American Idiot · 2004', img:'green-day.jpg',
+     q:'A punk rock opera that later made it to Broadway.',
+     bg:'radial-gradient(circle at 50% 50%, #d4242a 0 20%, transparent 20.5%), linear-gradient(90deg,#141414 50%,#f2f2f2 50%)'},
+    {t:'AC/DC', s:'Back in Black · 1980', img:'acdc.jpg',
+     q:'One of the best-selling albums of all time.',
+     bg:'repeating-radial-gradient(circle, #1b1b1b 0 2px, #262626 2px 3px), #141414'},
+  ];
+  const N = TRACKS.length, STEP = 360 / N;
+
+  const cardsEl = $('cards');
+  cardsEl.innerHTML = TRACKS.map((tr, i) => `
+    <article class="card" data-i="${i}">
+      <div class="cover" style="background:${tr.bg}">
+        <span class="cover-no">${String(i+1).padStart(2,'0')}</span>
+        <span class="cover-band">${tr.t}</span>
+        <img class="cover-img" src="covers/${tr.img}" alt="${tr.t} — ${tr.s}" draggable="false" onerror="this.remove()">
+      </div>
+      <div class="cap"><i class="dash"></i><b>${tr.t}</b><em>${tr.s}</em></div>
+    </article>`).join('');
+  const cards = [...cardsEl.children];
+
+  let W, H, cx, cy, R, cw, capH, ch, Rc;
+  function layout() {
+    W = innerWidth; H = innerHeight;
+    const mobile = W < 760;
+    R  = mobile ? W * 0.66 : Math.min(W * 0.4, H * 0.6);
+    cx = W / 2;
+    cy = H * (mobile ? 0.62 : 0.56) + R;
+    cw = mobile ? 136 : Math.max(170, Math.min(240, W * 0.16));
+    capH = mobile ? 60 : 76;
+    ch = cw + capH;
+    Rc = R + ch / 2 + (mobile ? 22 : 40);
+    // між шапкою «REPORT 2026» і активною обкладинкою має вміститись цитата:
+    // якщо на низькому екрані не влазить — опускаємо всю систему (платівка йде нижче)
+    const minCardTop = mobile ? 200 : 200;
+    const over = minCardTop - (cy - Rc - ch / 2);
+    if (over > 0) cy += over;
+
+    // опис під «Web team» має вміститись на екрані: якщо його низ виходить за край —
+    // зменшуємо платівку. Верх обкладинок від R не залежить (cy і Rc ростуть разом).
+    const sub = document.querySelector('.curve-sub');
+    let subBottomSvg = 300;
+    try { const bb = sub.getBBox(); if (bb.height) subBottomSvg = bb.y + bb.height; } catch (e) {}
+    const base = cy - R;
+    const f = 1 + (subBottomSvg - C) / 290;              // низ опису = base + R·f
+    const Rmax = (H - 24 - base) / f;
+    if (f > 0 && R > Rmax) {
+      R = Rmax;
+      cy = base + R;
+      Rc = R + ch / 2 + (mobile ? 22 : 40);
+    }
+    const hero = $('hero');
+    hero.style.setProperty('--cw', cw + 'px');
+    hero.style.setProperty('--capH', capH + 'px');
+
+    const cardTop = cy - Rc - ch / 2;
+    const q = $('quote');
+    q.style.left = (cx - cw / 2) + 'px';
+    q.style.top  = (cardTop - 22) + 'px';
+    const c = $('counter');
+    c.style.left = (cx - cw / 2 - 34) + 'px';
+    c.style.top  = (cardTop + 4) + 'px';
+  }
+
+  // ставимо SVG так, щоб платівка (центр 320,320 · r 290 у viewBox) збіглась із (cx, cy, R)
+  function placeDisc() {
+    const prev = svg.style.transform;
+    svg.style.transform = 'none';
+    const b = svg.getBoundingClientRect();
+    svg.style.transform = prev;
+    const s = b.width / 760;
+    const ox = b.left + C * s, oy = b.top + C * s;
+    const k = R / (290 * s);
+    svg.style.transformOrigin = `${C * s}px ${C * s}px`;
+    void svg.offsetWidth;
+    svg.style.transform = `translate(${(cx - ox).toFixed(1)}px, ${(cy - oy).toFixed(1)}px) scale(${k.toFixed(4)})`;
+  }
+
+  window.addEventListener('resize', () => {
+    if (!heroMode) return;
+    svg.classList.remove('is-morphing');
+    layout(); placeDisc();
+  });
+
+  // ── стан обертання
+  let rot = 0, target = 0, active = -1, looping = false, spin = 0, last = 0;
+  const wrap = d => ((d % N) + N + N / 2) % N - N / 2;      // → [-N/2, N/2)
+  const mod  = i => ((i % N) + N) % N;
+
+  // ── «шууух» при зміні картки: шум → смуговий фільтр із розгоном частоти + панорама за напрямком
+  let actx = null, noiseBuf = null, lastWhoosh = 0, whooshReady = false;
+  function ensureCtx() {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      actx = new AC();
+      noiseBuf = actx.createBuffer(1, Math.floor(actx.sampleRate * 0.6), actx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1;
+    }
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    return actx;
+  }
+  // браузер дозволяє звук лише після жесту користувача (клік / клавіша / дотик)
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev => window.addEventListener(ev, ensureCtx, {passive:true}));
+  function whoosh(dir) {
+    const ctx = actx;
+    if (!ctx || ctx.state !== 'running') return;
+    const nowMs = performance.now();
+    if (nowMs - lastWhoosh < 80) return;           // при швидкій прокрутці не «тріщимо»
+    lastWhoosh = nowMs;
+    const vol = audio.muted ? 0 : audio.volume;    // та сама гучність, що й у плеєра
+    if (!vol) return;
+    const t = ctx.currentTime, dur = 0.45;
+    const src = ctx.createBufferSource(); src.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(380, t);
+    bp.frequency.exponentialRampToValueAtTime(2600, t + dur * 0.5);
+    bp.frequency.exponentialRampToValueAtTime(700, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.45 * vol, t + dur * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let out = g;
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.setValueAtTime(-0.6 * dir, t);
+      pan.pan.linearRampToValueAtTime(0.6 * dir, t + dur);
+      g.connect(pan); out = pan;
+    }
+    src.connect(bp); bp.connect(g); out.connect(ctx.destination);
+    src.start(t, Math.random() * 0.1); src.stop(t + dur + 0.05);
+  }
+
+  function setActive(i) {
+    if (i === active) return;
+    if (active !== -1 && whooshReady && !detailOpen) whoosh(target >= rot ? 1 : -1);
+    active = i;
+    const q = $('quote');
+    q.style.opacity = 0;
+    setTimeout(() => { $('quote-txt').textContent = `“${TRACKS[i].q}”`; q.style.opacity = 1; }, 180);
+    $('counter').textContent = `${String(i+1).padStart(2,'0')} / ${String(N).padStart(2,'0')}`;
+    menuItems.forEach((b, k) => {
+      b.classList.toggle('is-active', k === i);
+      b.setAttribute('aria-current', k === i ? 'true' : 'false');
+    });
+  }
+
+  // ── меню-трекліст: той самий список TRACKS, клік підкручує карусель до обкладинки
+  const menu = $('menu'), burger = $('burger');
+  $('menu-list').innerHTML = TRACKS.map((tr, i) => `
+    <li><button class="menu-item" data-i="${i}" style="--d:${(0.12 + i * 0.035).toFixed(3)}s">
+      <span class="menu-no">${String(i+1).padStart(2,'0')}</span>
+      <span class="menu-thumb" style="background:url('covers/${tr.img}') center/cover no-repeat, ${tr.bg}"></span>
+      <span class="menu-txt"><b>${tr.t}</b></span>
+      <span class="menu-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+    </button></li>`).join('');
+  const menuItems = [...menu.querySelectorAll('.menu-item')];
+  let menuOpen = false;
+  function setMenu(open) {
+    menuOpen = open;
+    menu.classList.toggle('is-open', open);
+    menu.setAttribute('aria-hidden', String(!open));
+    burger.setAttribute('aria-expanded', String(open));
+    if (open) menuItems[Math.max(0, active)].focus({preventScroll:true});
+    else burger.focus({preventScroll:true});
+  }
+  burger.addEventListener('click', () => setMenu(!menuOpen));
+  $('menu-close').addEventListener('click', () => setMenu(false));
+  $('menu-backdrop').addEventListener('click', () => setMenu(false));
+  menuItems.forEach(b => b.addEventListener('click', () => {
+    const i = +b.dataset.i;
+    target = Math.round(target) + Math.round(wrap(i - target));
+    setMenu(false);
+    if (detailOpen) selectMember(i);
+  }));
+
+  /* ─────────────────── ЕКРАН 3 · ХТО ЦЕ ─────────────────── */
+  // Пісня для кожного альбому (грає 30-секундне офіційне превʼю з Deezer)
+  const SONGS = [
+    {song:'In the End',                 dur:'3:36'},
+    {song:'Master of Puppets',          dur:'8:35'},
+    {song:'The Kill',                   dur:'3:51'},
+    {song:'Smells Like Teen Spirit',    dur:'5:01'},
+    {song:'Bohemian Rhapsody',          dur:'5:54'},
+    {song:'Supermassive Black Hole',    dur:'3:32'},
+    {song:'Californication',            dur:'5:29'},
+    {song:'Everlong',                   dur:'4:10'},
+    {song:'Boulevard of Broken Dreams', dur:'4:21'},
+    {song:'Back in Black',              dur:'4:15'},
+  ];
+  // ⬇ ЗАМІНИТИ НА СПРАВЖНІХ ЛЮДЕЙ. Фото: team/01.jpg … team/10.jpg (квадратні).
+  //   Картинки проєктів: projects/01-1.jpg, 01-2.jpg … (необовʼязково — без них малюється заглушка).
+  const TEAM = [
+    {name:'Тарас'},             // 01 · Linkin Park
+    {name:'Роман'},             // 02 · Metallica
+    {name:'Богдан'},            // 03 · Thirty Seconds to Mars
+    {name:'Катя'},              // 04 · Nirvana
+    {name:'Яна'},               // 05 · Queen
+    {name:'Віра'},              // 06 · Muse
+    {name:'Соня'},              // 07 · Red Hot Chili Peppers
+    {name:'Володя'},            // 08 · Foo Fighters
+    {name:'Петро'},             // 09 · Green Day
+    {name:'Олекса'},            // 10 · AC/DC
+  ];
+  // Спільні проєкти для всіх учасників: 1-й Ambiq, 2-й Bambuk, 3-й InnoPhase IoT, 4-й СТРІКС
+  // однаковий опис для всіх чотирьох проєктів
+  const PROJ_DESC = 'Повний цикл веброзробки: від ідеї та дизайну до верстки, анімацій і запуску. Адаптивний сайт, що швидко працює і чудово виглядає на будь-якому екрані.';
+  const AMBIQ     = {t:'Ambiq',         d:PROJ_DESC, img:'projects/ambiq.jpg'};
+  const BAMBUK    = {t:'Bambuk',        d:PROJ_DESC, img:'projects/bambuk.jpg'};
+  const INNOPHASE = {t:'InnoPhase IoT', d:PROJ_DESC, img:'projects/innophase.jpg'};
+  const STRIKS    = {t:'СТРІКС',        d:PROJ_DESC, img:'projects/striks.jpg'};
+  TEAM.forEach(m => m.projects = [AMBIQ, BAMBUK, INNOPHASE, STRIKS]);
+  const pad = n => String(n).padStart(2, '0');
+  const initials = name => name.replace(/[^\p{L}\s]/gu, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+
+  const detail = $('detail');
+  let detailOpen = false, member = -1, proj = 0, revealT;
+
+  // платівка екрана 3: вініл + етикетка (спершу обкладинка й «?», потім фото людини) + тонарм
+  (function buildDisc() {
+    let g = '';
+    for (let r = 120; r <= 296; r += 2.4) g += `<circle cx="320" cy="320" r="${r.toFixed(1)}" fill="none" stroke="rgba(255,255,255,${(0.03 + Math.random()*0.05).toFixed(3)})" stroke-width=".6"/>`;
+    [170, 218, 262].forEach(r => g += `<circle cx="320" cy="320" r="${r}" fill="none" stroke="rgba(0,0,0,.6)" stroke-width="2.4"/>`);
+    $('d-disc').innerHTML = `
+    <svg viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <clipPath id="d-clip"><circle cx="320" cy="320" r="130"/></clipPath>
+        <clipPath id="d-rec"><circle cx="320" cy="320" r="300"/></clipPath>        <filter id="d-sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="-16" dy="26" stdDeviation="20" flood-color="#000" flood-opacity=".45"/></filter>
+        <filter id="d-bl"><feGaussianBlur stdDeviation="14"/></filter>
+        <filter id="d-bl2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+      </defs>
+      <g filter="url(#d-sh)"><circle cx="320" cy="320" r="300" fill="#151515"/></g>
+      <g clip-path="url(#d-rec)">
+        <!-- обертаються лише доріжки з відблисками-дугами; фото на етикетці завжди рівне -->
+        <g class="d-spin">${g}          <g filter="url(#d-bl2)" fill="none" stroke-linecap="round">
+            <path d="M 588 320 A 268 268 0 0 0 551 184" stroke="rgba(255,255,255,.12)" stroke-width="6"/>
+            <path d="M 98 360 A 226 226 0 0 0 140 456" stroke="rgba(255,255,255,.09)" stroke-width="6"/>
+            <path d="M 400 497 A 194 194 0 0 0 470 445" stroke="rgba(255,255,255,.08)" stroke-width="5"/>
+          </g>
+        </g>
+        <g filter="url(#d-bl)"><path d="M320 320 L110 30 L250 0 Z" fill="#fff" opacity=".08"/><path d="M320 320 L530 610 L390 640 Z" fill="#fff" opacity=".06"/></g>
+      </g>
+      <g>
+        <!-- етикетка = кругле фото людини на всю етикетку (як на референсі) -->
+        <circle cx="320" cy="320" r="146" fill="#0d0d0d"/>
+        <g clip-path="url(#d-clip)">
+          <image id="d-cover" x="190" y="190" width="260" height="260" preserveAspectRatio="xMidYMid slice"/>
+          <g class="d-mystery"><rect x="190" y="190" width="260" height="260" fill="rgba(20,20,20,.55)"/>
+            <text x="320" y="356" text-anchor="middle" font-family="Jost" font-weight="600" font-size="104" fill="#FDE9A6">?</text></g>
+          <g class="d-photo">
+            <!-- заглушка, поки немає team/NN.jpg: нейтральний силует -->
+            <rect x="190" y="190" width="260" height="260" fill="#5f6b5a"/>
+            <circle cx="320" cy="292" r="44" fill="#8c9886"/>
+            <path d="M 222 452 C 228 380 270 352 320 352 C 370 352 412 380 418 452 Z" fill="#8c9886"/>
+            <text id="d-ini" x="320" y="426" text-anchor="middle" font-family="DM Mono" font-size="11" letter-spacing="3" fill="rgba(255,255,255,.7)"></text>
+            <image id="d-img" x="190" y="190" width="260" height="260" preserveAspectRatio="xMidYMid slice"/>
+          </g>
+        </g>
+        <circle cx="320" cy="320" r="130" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="2"/>
+      </g>
+      <g transform="translate(610 30)">
+        <g class="d-arm" id="d-arm" style="transform:rotate(-6deg)">
+          <rect x="-22" y="40" width="44" height="370" fill="transparent"/><!-- ширша зона, щоб тонарм легко хапався -->
+          <rect x="-14" y="-60" width="28" height="30" rx="4" fill="#1e1e1e"/>
+          <rect x="-4" y="-30" width="8" height="40" fill="#555"/>
+          <rect x="-4" y="0" width="8" height="350" rx="4" fill="#4a4a4a"/>
+          <path d="M -12 348 h 24 l 3 50 h -30 Z" fill="#1d1d24"/>
+          <circle cx="0" cy="362" r="2.4" fill="#666"/><circle cx="0" cy="372" r="2.4" fill="#666"/><circle cx="0" cy="382" r="2.4" fill="#666"/>
+        </g>
+        <rect x="-24" y="-24" width="48" height="48" rx="6" fill="#262626"/>
+        <circle r="16" fill="#3a3a3a"/><circle cx="-5" cy="-5" r="4" fill="rgba(255,255,255,.14)"/>
+      </g>
+    </svg>`;
+  })();
+
+  // трекліст ліворуч
+  $('d-list').innerHTML = TRACKS.map((tr, i) => `
+    <li><button class="d-row" data-i="${i}">
+      <span class="d-row-no">${pad(i+1)}</span>
+      <span class="d-row-img" style="background:url('covers/${tr.img}') center/cover no-repeat, ${tr.bg}"></span>
+      <span class="d-row-txt"><b><i class="d-row-play"></i>${SONGS[i].song}</b><em>${tr.t}</em></span>
+      <span class="d-row-dur">${SONGS[i].dur}</span>
+    </button></li>`).join('');
+  const rows = [...document.querySelectorAll('.d-row')];
+  rows.forEach(b => b.addEventListener('click', () => selectMember(+b.dataset.i)));
+
+  // ── плеєр
+  const audio = new Audio();
+  audio.preload = 'auto';
+  const ICON = {
+    play:  '<svg viewBox="0 0 14 14"><path d="M4 2.5v9l7.5-4.5z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 14 14"><path d="M4 2.5h2v9H4zM8 2.5h2v9H8z" fill="currentColor"/></svg>',
+    vol:   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.5a6 6 0 0 1 0 9"/></svg>',
+    mute:  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6h2.5l3.5-3v10L5 10H2.5z"/><path d="M11 6l4 4M15 6l-4 4"/></svg>',
+  };
+  const playBtn = $('d-play'), muteBtn = $('d-mute'), viz = $('d-viz');
+  playBtn.innerHTML = ICON.play; muteBtn.innerHTML = ICON.vol;
+  const BARS = 96;
+  viz.innerHTML = '<i></i>'.repeat(BARS);
+  const bars = [...viz.children];
+  let barBase = [];
+  const fmt = s => isFinite(s) ? `${Math.floor(s/60)}:${pad(Math.floor(s%60))}` : '0:00';
+  function seedBars(i) {
+    let x = (i + 1) * 9301;
+    const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    barBase = bars.map((_, k) => 0.18 + 0.82 * Math.abs(Math.sin(k * 0.21 + i) * 0.55 + rnd() * 0.45));
+  }
+  function status(msg) {
+    const s = $('d-status');
+    s.textContent = msg || '';
+    s.classList.toggle('is-on', !!msg);
+  }
+
+  // Deezer віддає свіже посилання на превʼю через JSONP (CORS у їхньому API немає)
+  const previewCache = {};
+  function getPreview(i) {
+    if (previewCache[i]) return Promise.resolve(previewCache[i]);
+    return new Promise((resolve, reject) => {
+      const cb = '__dz' + i + '_' + Date.now();
+      const s = document.createElement('script');
+      const q = encodeURIComponent(`${TRACKS[i].t.replace('/', '')} ${SONGS[i].song}`);
+      const norm = v => v.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const timer = setTimeout(() => { cleanup(); reject(new Error('timeout')); }, 8000);
+      function cleanup() { clearTimeout(timer); delete window[cb]; s.remove(); }
+      window[cb] = res => {
+        cleanup();
+        const list = (res && res.data) || [];
+        const want = norm(TRACKS[i].t);
+        const hit = list.find(x => x.preview && norm(x.artist.name) === want && norm(x.title).startsWith(norm(SONGS[i].song)))
+                 || list.find(x => x.preview && norm(x.artist.name) === want)
+                 || list.find(x => x.preview);
+        if (hit) { previewCache[i] = hit.preview; resolve(hit.preview); } else reject(new Error('no preview'));
+      };
+      s.src = `https://api.deezer.com/search?q=${q}&limit=10&output=jsonp&callback=${cb}`;
+      s.onerror = () => { cleanup(); reject(new Error('network')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function loadSong(i, autoplay) {
+    audio.pause();
+    detail.classList.remove('is-playing');
+    playBtn.innerHTML = ICON.play;
+    seedBars(i);
+    $('d-cur').textContent = '0:00';
+    $('d-now').innerHTML = `<b>${SONGS[i].song}</b><span>${TRACKS[i].t} · ${TRACKS[i].s}</span>`;
+    status('Завантажуємо пісню…');
+    getPreview(i).then(url => {
+      if (member !== i) return;
+      audio.src = url;
+      status('');
+      if (autoplay) audio.play().catch(() => status('Натисни ▶, щоб послухати'));
+    }).catch(() => { if (member === i) status('Не вдалося завантажити пісню'); });
+  }
+  playBtn.addEventListener('click', () => {
+    if (!audio.src) return;
+    audio.paused ? audio.play().catch(() => {}) : audio.pause();
+  });
+  // ── гучність: повзунок + кнопка mute; рівень запамʼятовуємо між візитами
+  const volEl = $('d-vol');
+  function syncVol() {
+    const silent = audio.muted || audio.volume === 0;
+    const shown = audio.muted ? 0 : audio.volume;
+    volEl.value = shown;
+    volEl.style.setProperty('--v', (shown * 100).toFixed(0) + '%');
+    muteBtn.innerHTML = silent ? ICON.mute : ICON.vol;
+    muteBtn.setAttribute('aria-label', silent ? 'Увімкнути звук' : 'Вимкнути звук');
+  }
+  try { const v = parseFloat(localStorage.getItem('wt-volume')); if (v >= 0 && v <= 1) audio.volume = v; else audio.volume = 0.8; } catch (e) { audio.volume = 0.8; }
+  syncVol();
+  volEl.addEventListener('input', () => {
+    audio.volume = +volEl.value;
+    audio.muted = audio.volume === 0;
+    try { localStorage.setItem('wt-volume', String(audio.volume)); } catch (e) {}
+    syncVol();
+  });
+  muteBtn.addEventListener('click', () => {
+    if (audio.muted || audio.volume === 0) {
+      audio.muted = false;
+      if (audio.volume === 0) audio.volume = 0.6;
+    } else {
+      audio.muted = true;
+    }
+    syncVol();
+  });
+  audio.addEventListener('play',  () => { detail.classList.add('is-playing'); playBtn.innerHTML = ICON.pause; playBtn.setAttribute('aria-label', 'Пауза'); armTo(true); });
+  audio.addEventListener('pause', () => { detail.classList.remove('is-playing'); playBtn.innerHTML = ICON.play; playBtn.setAttribute('aria-label', 'Грати'); });
+  audio.addEventListener('loadedmetadata', () => $('d-dur').textContent = fmt(audio.duration));
+  viz.addEventListener('click', e => {
+    if (!audio.duration) return;
+    const r = viz.getBoundingClientRect();
+    audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * audio.duration;
+  });
+  // візуалізатор: «зіграна» частина жовта, під час гри смужки дихають
+  (function vizLoop(now) {
+    if (detailOpen) {
+      const p = audio.duration ? audio.currentTime / audio.duration : 0;
+      const playing = !audio.paused;
+      const played = Math.floor(p * BARS);
+      for (let k = 0; k < BARS; k++) {
+        const wob = playing ? 0.72 + 0.28 * Math.abs(Math.sin(now / 170 + k * 0.7)) : 1;
+        bars[k].style.height = ((barBase[k] || 0.3) * wob * 100).toFixed(1) + '%';
+        bars[k].classList.toggle('is-played', k < played);
+      }
+      $('d-cur').textContent = fmt(audio.currentTime);
+      // тонарм іде доріжкою разом із піснею (поки його не тягнуть руками)
+      if (playing && !armDrag && armOn) setArmP(p);
+    }
+    requestAnimationFrame(vizLoop);
+  })(0);
+
+  // ── ТОНАРМ = повзунок перемотки.
+  // Геометрія з SVG: півот (610,30), довжина руки до голки 390, центр платівки (320,320).
+  // Голка на радіусі 285 (край доріжки) = початок пісні, на радіусі 150 (біля етикетки) = кінець.
+  const PIV = {x:610, y:30}, ARM_L = 390, DC = Math.hypot(610 - 320, 30 - 320);
+  const R0 = 285, R1 = 150, REST_DEG = -6;
+  const degForR = r => 45 - Math.acos((DC*DC + ARM_L*ARM_L - r*r) / (2*DC*ARM_L)) * 180 / Math.PI;
+  const rForDeg = d => Math.sqrt(DC*DC + ARM_L*ARM_L - 2*DC*ARM_L*Math.cos((45 - d) * Math.PI / 180));
+  const DEG0 = degForR(R0), DEG1 = degForR(R1);
+  let armDrag = false, armOn = false;
+  const armEl = () => $('d-arm');
+  function setArmDeg(d) { const a = armEl(); if (a) a.style.transform = `rotate(${d.toFixed(2)}deg)`; }
+  function setArmP(p) { setArmDeg(degForR(R0 - (R0 - R1) * Math.max(0, Math.min(1, p)))); }
+  const armTo = on => {
+    armOn = on;
+    const a = armEl(); if (!a) return;
+    a.classList.remove('is-tracking');
+    if (on) { setArmP(audio.duration ? audio.currentTime / audio.duration : 0); setTimeout(() => a.classList.add('is-tracking'), 1000); }
+    else setArmDeg(REST_DEG);
+  };
+  (function armDragging() {
+    const svg = $('d-disc').querySelector('svg'), a = armEl();
+    const toSvg = e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+    let pending = 0;
+    const pFromEvent = e => {
+      const q = toSvg(e);
+      let d = Math.atan2(q.y - PIV.y, q.x - PIV.x) * 180 / Math.PI - 90;
+      d = Math.max(DEG0, Math.min(DEG1, d));
+      setArmDeg(d);
+      return (R0 - rForDeg(d)) / (R0 - R1);
+    };
+    a.addEventListener('pointerdown', e => {
+      if (!audio.src) return;
+      e.preventDefault(); e.stopPropagation();
+      armDrag = true;
+      a.classList.add('is-drag');
+      try { a.setPointerCapture(e.pointerId); } catch (_) {}
+      pending = pFromEvent(e);
+    });
+    a.addEventListener('pointermove', e => {
+      if (!armDrag) return;
+      pending = pFromEvent(e);
+      if (audio.duration) {           // показуємо час, куди «впаде» голка
+        $('d-cur').textContent = fmt(pending * audio.duration);
+        const played = Math.floor(pending * BARS);
+        bars.forEach((b, k) => b.classList.toggle('is-played', k < played));
+      }
+    });
+    const drop = () => {
+      if (!armDrag) return;
+      armDrag = false;
+      a.classList.remove('is-drag');
+      if (audio.duration) audio.currentTime = Math.min(audio.duration - 0.05, pending * audio.duration);
+      armOn = true;
+      if (audio.paused) audio.play().catch(() => {});
+    };
+    a.addEventListener('pointerup', drop);
+    a.addEventListener('pointercancel', drop);
+  })();
+
+  // ── проєкти справа
+  function renderProjects(i) {
+    proj = 0;
+    $('d-track').innerHTML = TEAM[i].projects.map((p, k) => `
+      <button class="d-slide" data-k="${k}">
+        <span class="d-slide-img" style="background:url('${p.img || `projects/${pad(i+1)}-${k+1}.jpg`}') center/cover no-repeat, ${TRACKS[(i + k + 3) % N].bg}"><b>${pad(k+1)} · ${p.t}</b></span>
+      </button>`).join('');
+    [...$('d-track').children].forEach(b => b.addEventListener('click', () => setProject(+b.dataset.k)));
+    setProject(0);
+  }
+  function setProject(k) {
+    const list = TEAM[member].projects;
+    proj = (k + list.length) % list.length;
+    const slides = [...$('d-track').children];
+    slides.forEach((s, n) => s.classList.toggle('is-active', n === proj));
+    const w = slides[0] ? slides[0].getBoundingClientRect().width + 14 : 0;
+    $('d-track').style.transform = `translateX(${-proj * w}px)`;
+    $('d-proj-title').textContent = list[proj].t;
+    $('d-proj-desc').textContent = list[proj].d;
+  }
+  // свайп проєктів мишкою / пальцем: трек їде за курсором, на відпусканні доводимо до найближчої картки
+  (function sliderDrag() {
+    const slider = document.querySelector('.d-slider'), track = $('d-track');
+    let sd = null, justDragged = false;
+    const step = () => { const s = track.children[0]; return s ? s.getBoundingClientRect().width + 14 : 1; };
+    slider.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      sd = {x: e.clientX, y: e.clientY, base: -proj * step(), moved: false, id: e.pointerId};
+    });
+    slider.addEventListener('pointermove', e => {
+      if (!sd) return;
+      const dx = e.clientX - sd.x;
+      if (!sd.moved) {
+        if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - sd.y)) return;
+        sd.moved = true;
+        slider.setPointerCapture(sd.id);
+        slider.classList.add('is-drag');
+      }
+      const n = track.children.length, min = -(n - 1) * step();
+      let x = sd.base + dx;
+      if (x > 0) x *= 0.35;                          // гумовий опір на краях
+      if (x < min) x = min + (x - min) * 0.35;
+      track.style.transform = `translateX(${x}px)`;
+    });
+    const end = e => {
+      if (!sd) return;
+      if (sd.moved) {
+        const dx = e.clientX - sd.x, w = step();
+        let k = Math.round(-(sd.base + dx) / w);
+        if (k === proj && Math.abs(dx) > 40) k = proj + (dx < 0 ? 1 : -1);   // короткий ривок теж гортає
+        const n = track.children.length;
+        slider.classList.remove('is-drag');
+        setProject(Math.max(0, Math.min(n - 1, k)));
+        justDragged = true;
+        setTimeout(() => justDragged = false, 0);
+      }
+      sd = null;
+    };
+    slider.addEventListener('pointerup', end);
+    slider.addEventListener('pointercancel', end);
+    slider.addEventListener('click', e => { if (justDragged) { e.stopPropagation(); e.preventDefault(); } }, true);
+    // горизонтальний свайп на тачпаді
+    let wheelLock = 0;
+    slider.addEventListener('wheel', e => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 12) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (now - wheelLock < 450) return;
+      wheelLock = now;
+      const n = track.children.length;
+      setProject(Math.max(0, Math.min(n - 1, proj + (e.deltaX > 0 ? 1 : -1))));
+    }, {passive:false});
+  })();
+  $('d-prev').addEventListener('click', () => setProject(proj - 1));
+  $('d-next').addEventListener('click', () => setProject(proj + 1));
+
+  // ── вибір людини: обкладинка + «?» → тонарм опускається → зʼявляється фото й імʼя
+  function selectMember(i) {
+    member = i;
+    const tr = TRACKS[i], tm = TEAM[i];
+    // спершу МИТТЄВО ховаємо фото й імʼя попередньої людини і показуємо «?» —
+    // без цього старе фото гасло 0.9 с, а нове встигало в ньому проступити
+    detail.classList.add('no-anim');
+    detail.classList.remove('is-revealed');
+    void detail.offsetWidth;
+    requestAnimationFrame(() => requestAnimationFrame(() => detail.classList.remove('no-anim')));
+    armTo(false);
+    rows.forEach((b, k) => b.classList.toggle('is-active', k === i));
+    rows[i].scrollIntoView({block:'nearest'});
+    $('d-step').textContent = `${pad(i+1)} / ${pad(N)}`;
+    $('d-title').innerHTML = `${tr.t}<i>—</i>${SONGS[i].song}`;
+    requestAnimationFrame(splitTitle);
+    $('d-cover').setAttribute('href', `covers/${tr.img}`);
+    $('d-ini').textContent = `ФОТО · team/${pad(i+1)}.jpg`;
+    const img = $('d-img');
+    img.removeAttribute('href');
+    const probe = new Image();
+    probe.onload = () => { if (member === i) img.setAttribute('href', probe.src); };
+    probe.src = `team/${pad(i+1)}.jpg`;
+    $('d-kicker').textContent = 'Хто ж це?';
+    $('d-name').textContent = tm.name;
+    renderProjects(i);
+    loadSong(i, true);
+    clearTimeout(revealT);
+    revealT = setTimeout(() => {
+      if (member !== i) return;
+      armTo(true);
+      detail.classList.add('is-revealed');
+      $('d-kicker').textContent = 'Цей альбом обрав(ла)';
+    }, 1300);
+  }
+
+  // де діагональ (clip-path 57% → 43%) перетинає рядок заголовка — там міняємо колір тексту
+  function splitTitle() {
+    const t = $('d-title');
+    if (innerWidth <= 1100) { t.style.removeProperty('--split'); return; }   // на вузьких фон суцільно жовтий
+    const r = t.getBoundingClientRect(), h = detail.clientHeight - 76;
+    const yc = r.top + r.height / 2;
+    const xs = innerWidth * (0.57 - 0.14 * yc / h);
+    const pct = Math.max(0, Math.min(100, (xs - r.left) / r.width * 100));
+    t.style.setProperty('--split', pct.toFixed(2) + '%');
+  }
+  window.addEventListener('resize', () => { if (detailOpen) splitTitle(); });
+
+  function openDetail(i) {
+    if (!(i >= 0 && i < N)) i = mod(Math.round(target));   // на випадок, коли активну картку ще не визначено
+    detailOpen = true;
+    detail.classList.add('is-open');
+    detail.setAttribute('aria-hidden', 'false');
+    selectMember(i);
+  }
+  function closeDetail() {
+    detailOpen = false;
+    clearTimeout(revealT);
+    audio.pause();
+    status('');
+    detail.classList.remove('is-open', 'is-revealed');
+    detail.setAttribute('aria-hidden', 'true');
+    target = Math.round(target) + Math.round(wrap(member - target));   // карусель стає на ту саму обкладинку
+  }
+  $('d-back').addEventListener('click', closeDetail);
+
+  function frame(now) {
+    const dt = last ? Math.min(64, now - last) : 16; last = now;
+    rot += (target - rot) * (1 - Math.pow(0.86, dt / 16));
+    if (Math.abs(target - rot) < 0.0005) rot = target;
+
+    cards.forEach((el, i) => {
+      const d = wrap(i - rot), ad = Math.abs(d);
+      const a = d * STEP, rad = a * Math.PI / 180;
+      const x = cx + Rc * Math.sin(rad), y = cy - Rc * Math.cos(rad);
+      const op = ad < 1 ? 1 - 0.62 * ad : ad < 2 ? 0.38 - 0.24 * (ad - 1) : ad < 3 ? 0.14 * (3 - ad) : 0;
+      const sc = 1 - 0.07 * Math.min(ad, 1);
+      el.style.transform = `translate(${(x - cw/2).toFixed(1)}px, ${(y - ch/2).toFixed(1)}px) rotate(${a.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+      el.style.opacity = op.toFixed(3);
+      el.style.filter = ad < 0.15 ? 'none' : `blur(${Math.min(ad * 1.8, 3.2).toFixed(2)}px)`;
+      el.style.zIndex = 100 - Math.round(ad * 10);
+      el.style.visibility = op <= 0 ? 'hidden' : 'visible';
+    });
+
+    // платівка крутиться повільно сама + разом із каруселлю
+    spin += dt * 0.006;
+    grooves.setAttribute('transform', `rotate(${(spin + rot * STEP).toFixed(2)} ${C} ${C})`);
+
+    setActive(mod(Math.round(rot)));
+    requestAnimationFrame(frame);
+  }
+  function startLoop() { if (!looping) { looping = true; requestAnimationFrame(frame); } }
+
+  // ── керування
+  const go = delta => { target = Math.round(target) + delta; };
+  let snapT;
+  window.addEventListener('wheel', e => {
+    if (!heroMode || menuOpen || detailOpen) return;      // у меню й на екрані 3 колесо гортає вміст
+    e.preventDefault();
+    const raw = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    target += Math.max(-0.6, Math.min(0.6, raw / 260));
+    clearTimeout(snapT);
+    snapT = setTimeout(() => target = Math.round(target), 140);
+  }, {passive:false});
+
+  window.addEventListener('keydown', e => {
+    if (!heroMode) return;
+    if (e.key === 'Escape' && menuOpen) return setMenu(false);
+    if (menuOpen) return;
+    const onCtl = !!(e.target.closest && e.target.closest('button, a, input'));
+    if (detailOpen) {
+      if (e.key === 'Escape') closeDetail();
+      if (e.target.closest && e.target.closest('input')) return;   // стрілки на повзунку гучності керують гучністю
+      if (e.key === ' ' && !onCtl) { e.preventDefault(); playBtn.click(); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); selectMember(mod(member + 1)); }
+      if (e.key === 'ArrowUp')   { e.preventDefault(); selectMember(mod(member - 1)); }
+      return;
+    }
+    if (e.key === 'Enter' && !onCtl) return openDetail(active);
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(1);
+    if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   go(-1);
+  });
+  $('next').addEventListener('click', () => go(1));
+  $('prev').addEventListener('click', () => go(-1));
+
+  const hero = $('hero');
+  let drag = null;
+  hero.addEventListener('pointerdown', e => {
+    if (e.target.closest('button, a')) return;
+    drag = {x: e.clientX, t: target, moved: false, card: e.target.closest('.card')};
+    hero.setPointerCapture(e.pointerId);
+  });
+  hero.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 5) { drag.moved = true; hero.classList.add('is-drag'); }
+    if (drag.moved) target = drag.t - dx / (cw * 1.25);
+  });
+  hero.addEventListener('pointerup', () => {
+    if (!drag) return;
+    if (!drag.moved && drag.card) {
+      const i = +drag.card.dataset.i;
+      // клік по активній обкладинці — відкрити «хто це», по сусідній — підкрутити до неї
+      if (i === mod(Math.round(target)) && Math.abs(target - rot) < 0.2) openDetail(i);
+      else target = Math.round(target) + Math.round(wrap(i - target));
+    } else {
+      target = Math.round(target);
+    }
+    drag = null;
+    hero.classList.remove('is-drag');
+  });
+
+  layout();
+})();
+</script>
+</body>
+</html>
