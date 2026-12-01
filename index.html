@@ -254,7 +254,7 @@
     .d-pj{display:flex;gap:clamp(24px,2.4vw,38px);align-items:flex-start;flex:none}
     .d-pj-img{position:relative;width:clamp(200px,19vw,300px);aspect-ratio:1;border-radius:8px;background-size:cover;background-position:center;box-shadow:0 18px 36px -14px rgba(90,62,0,.45)}
     .d-pj-img b{position:absolute;left:12px;bottom:12px;right:12px;font-family:'Jost',sans-serif;font-weight:600;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#fff;mix-blend-mode:difference}
-    .d-pj-txt{width:clamp(240px,25vw,400px)}
+    .d-pj-txt{width:400px}   /* стала ширина: опис завжди ≤ 8 рядків (стрічка однаково гортається) */
     .d-pj-txt h4{font-family:'Jost',sans-serif;font-weight:600;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
     .d-pj-txt p{margin-top:10px;font-size:13px;line-height:1.65;opacity:.8}
   }
@@ -896,7 +896,7 @@
   ];
   // Спільні проєкти для всіх учасників: 1-й Ambiq, 2-й Bambuk, 3-й InnoPhase IoT, 4-й СТРІКС
   // однаковий опис для всіх чотирьох проєктів
-  const PROJ_DESC = 'Повний цикл веброзробки: від ідеї та дизайну до верстки, анімацій і запуску. Адаптивний сайт, що швидко працює і чудово виглядає на будь-якому екрані.';
+  const PROJ_DESC = 'Повний цикл веброзробки: від ідеї та дизайну до верстки, анімацій і запуску. Адаптивний сайт, що швидко працює і чудово виглядає на будь-якому екрані. Почали з дослідження аудиторії та структури, зібрали прототип і дизайн-систему, а потім перетворили макети на живий інтерфейс із плавними анімаціями. Окремо подбали про швидкість, доступність і SEO, налаштували зручну CMS та аналітику. Після запуску підтримуємо й розвиваємо проєкт.';
   const AMBIQ     = {t:'Ambiq',         d:PROJ_DESC, img:'projects/ambiq.jpg'};
   const BAMBUK    = {t:'Bambuk',        d:PROJ_DESC, img:'projects/bambuk.jpg'};
   const INNOPHASE = {t:'InnoPhase IoT', d:PROJ_DESC, img:'projects/innophase.jpg'};
@@ -1198,6 +1198,14 @@
     detail.style.setProperty('--x', p1.toFixed(1) + 'px');
     detail.style.setProperty('--xr', (HXR * k).toFixed(1) + 'px');
     detail.style.setProperty('--xs', Math.max(0, hs - HX1).toFixed(1) + 'px');
+    // проєкти, що заїхали під платівку, обрізаємо по вертикалі через її центр —
+    // інакше вони виглядають з-під круга зверху/знизу
+    const wrap = document.querySelector('.d-strip-wrap');
+    if (isDesk() && wrap) {
+      const disc = $('d-disc').getBoundingClientRect();
+      const left = disc.left + disc.width / 2 - wrap.getBoundingClientRect().left;
+      wrap.style.clipPath = `inset(-200px -200vw -200px ${left.toFixed(1)}px)`;
+    } else if (wrap) wrap.style.clipPath = '';
     splitTitle();
   }
   function hTick() {
