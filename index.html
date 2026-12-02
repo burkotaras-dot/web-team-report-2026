@@ -162,6 +162,11 @@
   .d-disc svg{width:100%;height:100%;overflow:visible;display:block}
   .d-spin{transform-origin:320px 320px;animation:spin 1.8s linear infinite;animation-play-state:paused}
   .detail.is-playing .d-spin{animation-play-state:running}
+  /* скретч рукою: власний кут додається до анімації через окрему властивість rotate */
+  .d-rec,.d-disc svg > g:first-of-type{cursor:grab}
+  .d-disc svg{touch-action:none}
+  .detail.is-scratching .d-rec{cursor:grabbing}
+  .detail.is-scratching .d-spin{animation-play-state:paused}
   .d-arm{transform-origin:0 0;transition:transform 1s cubic-bezier(.5,0,.2,1);cursor:grab;touch-action:none}
   .d-arm.is-tracking{transition:transform .3s linear}
   .d-arm.is-drag{transition:none;cursor:grabbing}
@@ -1042,7 +1047,7 @@
         <filter id="d-bl2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
       </defs>
       <g filter="url(#d-sh)"><circle cx="320" cy="320" r="300" fill="#151515"/></g>
-      <g clip-path="url(#d-rec)">
+      <g clip-path="url(#d-rec)" class="d-rec">
         <!-- обертаються лише доріжки з відблисками-дугами; фото на етикетці завжди рівне -->
         <g class="d-spin">${g}          <g filter="url(#d-bl2)" fill="none" stroke-linecap="round">
             <path d="M 588 320 A 268 268 0 0 0 551 184" stroke="rgba(255,255,255,.12)" stroke-width="6"/>
@@ -1278,6 +1283,86 @@
     };
     a.addEventListener('pointerup', drop);
     a.addEventListener('pointercancel', drop);
+  })();
+
+  // ── СКРЕТЧ: платівку крутять рукою — пісня перемотується туди-назад, як у діджея.
+  // Один оберт = 1.8 с пісні (стільки ж триває один оберт анімації).
+  (function scratching() {
+    const svg = $('d-disc').querySelector('svg'), rec = svg.querySelector('.d-rec'), spin = svg.querySelector('.d-spin');
+    const SEC_PER_DEG = 1.8 / 360;
+    const toSvg = e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+    const angleOf = q => Math.atan2(q.y - 320, q.x - 320) * 180 / Math.PI;
+    let on = false, last = 0, lastT = 0, off = 0, target = 0, lastSeek = 0, vol0 = 1, vel = 0;
+    let src = null, bp = null, g = null;
+
+    function startNoise() {
+      const ctx = ensureCtx();
+      if (!ctx || src) return;
+      src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 5; bp.frequency.value = 400;
+      g = ctx.createGain(); g.gain.value = 0.0001;
+      src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+      src.start();
+    }
+    function stopNoise() {
+      if (!src) return;
+      const t = actx.currentTime;
+      g.gain.setTargetAtTime(0.0001, t, 0.03);
+      const s0 = src; src = null;
+      s0.stop(t + 0.2);
+    }
+    // шум іде за швидкістю руки: швидше — голосніше й вище
+    function shapeNoise(v) {
+      if (!src) return;
+      const vol = audio.muted ? 0 : audio.volume;
+      const a = Math.min(1, Math.abs(v) / 1.2);           // v — градуси за мс
+      const t = actx.currentTime;
+      g.gain.setTargetAtTime(Math.max(0.0001, a * 0.7 * vol), t, 0.02);
+      bp.frequency.setTargetAtTime(250 + a * 2600, t, 0.02);
+    }
+
+    // доріжки — лише штрихи, тому клік ловимо на всьому svg і перевіряємо відстань від центру
+    // (тонарм зупиняє свій pointerdown сам, етикетку з фото не крутимо)
+    svg.addEventListener('pointerdown', e => {
+      const q = toSvg(e), r = Math.hypot(q.x - 320, q.y - 320);
+      if (r > 300 || r < 146) return;
+      e.preventDefault();
+      on = true; vel = 0;
+      last = angleOf(q); lastT = performance.now();
+      target = audio.duration ? audio.currentTime : 0;
+      detail.classList.add('is-scratching');
+      try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+      vol0 = audio.volume;
+      if (!audio.paused) audio.volume = vol0 * 0.55;      // музика під рукою трохи тихішає
+      startNoise();
+    });
+    svg.addEventListener('pointermove', e => {
+      if (!on) return;
+      const now = performance.now(), a = angleOf(toSvg(e));
+      let d = a - last;
+      if (d > 180) d -= 360; else if (d < -180) d += 360;   // перехід через ±180°
+      last = a;
+      off += d;
+      spin.style.rotate = off.toFixed(2) + 'deg';
+      const dt = Math.max(1, now - lastT); lastT = now;
+      vel = vel * 0.6 + (d / dt) * 0.4;
+      shapeNoise(vel);
+      if (audio.duration) {
+        target = Math.max(0, Math.min(audio.duration - 0.05, target + d * SEC_PER_DEG));
+        if (now - lastSeek > 50) { audio.currentTime = target; lastSeek = now; }   // часті стрибки = «рване» звучання
+      }
+    });
+    const release = () => {
+      if (!on) return;
+      on = false;
+      detail.classList.remove('is-scratching');
+      if (audio.duration) audio.currentTime = target;
+      audio.volume = vol0;
+      stopNoise();
+    };
+    svg.addEventListener('pointerup', release);
+    svg.addEventListener('pointercancel', release);
+    svg.addEventListener('lostpointercapture', release);
   })();
 
   // ── проєкти справа
