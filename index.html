@@ -165,6 +165,8 @@
   .d-arm{transform-origin:0 0;transition:transform 1s cubic-bezier(.5,0,.2,1);cursor:grab;touch-action:none}
   .d-arm.is-tracking{transition:transform .3s linear}
   .d-arm.is-drag{transition:none;cursor:grabbing}
+  .d-glow{opacity:0;transition:opacity .6s ease;pointer-events:none}
+  .detail.is-playing .d-glow{opacity:.9;transition-delay:.8s}
   .d-photo{opacity:0;transition:opacity .9s ease}
   .detail.is-revealed .d-photo{opacity:1}
   .d-mystery{transition:opacity .5s ease}
@@ -957,8 +959,11 @@
           <rect x="-14" y="-60" width="28" height="30" rx="4" fill="#1e1e1e"/>
           <rect x="-4" y="-30" width="8" height="40" fill="#555"/>
           <rect x="-4" y="0" width="8" height="350" rx="4" fill="#4a4a4a"/>
+          <!-- жовте світло під голкою, як на лоадері; горить, лише коли грає -->
+          <filter id="d-f-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter>
           <path d="M -12 348 h 24 l 3 50 h -30 Z" fill="#1d1d24"/>
           <circle cx="0" cy="362" r="2.4" fill="#666"/><circle cx="0" cy="372" r="2.4" fill="#666"/><circle cx="0" cy="382" r="2.4" fill="#666"/>
+          <circle class="d-glow" cx="-11" cy="397" r="6" fill="#FBDF7E" filter="url(#d-f-glow)"/>
         </g>
         <rect x="-24" y="-24" width="48" height="48" rx="6" fill="#262626"/>
         <circle r="16" fill="#3a3a3a"/><circle cx="-5" cy="-5" r="4" fill="rgba(255,255,255,.14)"/>
