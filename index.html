@@ -947,6 +947,72 @@
     });
   }
 
+  // ── ЗВУКИ ВІНІЛУ: тихе потріскування під час гри + «тук» голки, коли вона лягає на платівку.
+  // Усе синтезоване (без файлів) і йде за гучністю плеєра.
+  let crackleSrc = null, crackleGain = null, crackleWant = false;
+  const playerVol = () => (audio.muted ? 0 : audio.volume);
+  function makeCrackle(ctx) {
+    const len = Math.floor(ctx.sampleRate * 5), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let lp = 0;
+    for (let k = 0; k < len; k++) {
+      lp = lp * 0.86 + (Math.random() * 2 - 1) * 0.14;          // приглушене шипіння
+      d[k] = lp * 0.05;
+    }
+    // клацання різної сили: дрібний пил часто, «попи» рідко
+    const clicks = Math.floor(len / ctx.sampleRate * 22);
+    for (let c = 0; c < clicks; c++) {
+      const at = Math.floor(Math.random() * (len - 60));
+      const big = Math.random() < 0.08;
+      const amp = (big ? 0.7 : 0.15 + Math.random() * 0.3) * (Math.random() < 0.5 ? -1 : 1);
+      const dur = big ? 40 : 6 + Math.floor(Math.random() * 10);
+      for (let j = 0; j < dur; j++) d[at + j] += amp * Math.exp(-j / (dur / 4)) * (j % 2 ? -0.6 : 1);
+    }
+    return buf;
+  }
+  function crackle(on) {
+    crackleWant = on;
+    const ctx = actx;
+    if (!ctx || ctx.state !== 'running') return;
+    if (!crackleSrc) {
+      crackleSrc = ctx.createBufferSource(); crackleSrc.buffer = makeCrackle(ctx); crackleSrc.loop = true;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 450;
+      const lpf = ctx.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 7000;
+      crackleGain = ctx.createGain(); crackleGain.gain.value = 0;
+      crackleSrc.connect(hp); hp.connect(lpf); lpf.connect(crackleGain); crackleGain.connect(ctx.destination);
+      crackleSrc.start();
+    }
+    crackleGain.gain.setTargetAtTime(on ? 0.22 * playerVol() : 0, ctx.currentTime, on ? 0.4 : 0.15);
+  }
+
+  // голка торкається платівки: глухий низький удар + сухе клацання + короткий сплеск тріску
+  function needleDrop() {
+    const ctx = actx, vol = playerVol();
+    if (!ctx || ctx.state !== 'running' || !vol) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.55 * vol, t + 0.006); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(og); og.connect(ctx.destination); o.start(t); o.stop(t + 0.25);
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.4 * vol, t + 0.002);
+    ng.gain.exponentialRampToValueAtTime(0.05 * vol, t + 0.03); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    n.connect(hp); hp.connect(ng); ng.connect(ctx.destination); n.start(t, Math.random() * 0.2); n.stop(t + 0.4);
+  }
+  // голку піднімають: тихе клацання без удару
+  function needleLift() {
+    const ctx = actx, vol = playerVol();
+    if (!ctx || ctx.state !== 'running' || !vol) return;
+    const t = ctx.currentTime;
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 2;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(0.18 * vol, t + 0.003); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    n.connect(bp); bp.connect(ng); ng.connect(ctx.destination); n.start(t, Math.random() * 0.2); n.stop(t + 0.1);
+  }
+
   function setActive(i) {
     if (i === active) return;
     if (active !== -1 && whooshReady && !detailOpen) whoosh(target >= rot ? 1 : -1);
@@ -1218,8 +1284,9 @@
     }
     syncVol();
   });
-  audio.addEventListener('play',  () => { connectAnalyser(); detail.classList.add('is-playing'); playBtn.innerHTML = ICON.pause; playBtn.setAttribute('aria-label', 'Пауза'); armTo(true); });
-  audio.addEventListener('pause', () => { detail.classList.remove('is-playing'); playBtn.innerHTML = ICON.play; playBtn.setAttribute('aria-label', 'Грати'); });
+  audio.addEventListener('volumechange', () => { if (crackleWant) crackle(true); });   // тріск іде за гучністю плеєра
+  audio.addEventListener('play',  () => { connectAnalyser(); crackle(true); detail.classList.add('is-playing'); playBtn.innerHTML = ICON.pause; playBtn.setAttribute('aria-label', 'Пауза'); armTo(true); });
+  audio.addEventListener('pause', () => { crackle(false); detail.classList.remove('is-playing'); playBtn.innerHTML = ICON.play; playBtn.setAttribute('aria-label', 'Грати'); });
   audio.addEventListener('loadedmetadata', () => $('d-dur').textContent = fmt(audio.duration));
   viz.addEventListener('click', e => {
     if (!audio.duration) return;
@@ -1283,8 +1350,13 @@
   const armEl = () => $('d-arm');
   function setArmDeg(d) { const a = armEl(); if (a) a.style.transform = `rotate(${d.toFixed(2)}deg)`; }
   function setArmP(p) { setArmDeg(degForR(R0 - (R0 - R1) * Math.max(0, Math.min(1, p)))); }
+  let dropT = 0;
   const armTo = on => {
+    const was = armOn;
     armOn = on;
+    clearTimeout(dropT);
+    if (on && !was) dropT = setTimeout(needleDrop, 820);   // тонарм опускається ~1 с — звук у мить дотику
+    else if (!on && was) needleLift();
     const a = armEl(); if (!a) return;
     a.classList.remove('is-tracking');
     if (on) { setArmP(audio.duration ? audio.currentTime / audio.duration : 0); setTimeout(() => a.classList.add('is-tracking'), 1000); }
@@ -1324,6 +1396,7 @@
       a.classList.remove('is-drag');
       if (audio.duration) audio.currentTime = Math.min(audio.duration - 0.05, pending * audio.duration);
       armOn = true;
+      needleDrop();                    // голку поставили руками в нове місце
       if (audio.paused) audio.play().catch(() => {});
     };
     a.addEventListener('pointerup', drop);
