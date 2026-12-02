@@ -115,11 +115,11 @@
   .detail{
     position:fixed;inset:0;z-index:40;
     display:grid;grid-template-columns:minmax(300px,30vw) 1fr minmax(330px,32vw);grid-template-rows:1fr 76px;
-    background:var(--bg);color:var(--ink);
+    background-color:var(--dbg,var(--bg));color:var(--ink);   /* --dbg — світлий відтінок кольору обкладинки (JS) */
     opacity:0;visibility:hidden;transform:scale(1.02);
-    transition:opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1), visibility 0s linear .7s;
+    transition:opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1), visibility 0s linear .7s, background-color .9s ease;
   }
-  .detail.is-open{opacity:1;visibility:visible;transform:none;transition:opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1)}
+  .detail.is-open{opacity:1;visibility:visible;transform:none;transition:opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1), background-color .9s ease}
   .detail::before{ /* темна ліва половина з діагональним зрізом, як на скетчі */
     content:"";position:absolute;inset:0 0 76px 0;background:#141414;
     clip-path:polygon(0 0, 57% 0, 43% 100%, 0 100%);
@@ -1563,6 +1563,7 @@
     $('d-title').innerHTML = `${tr.t}<i>—</i>${SONGS[i].song}`;
     requestAnimationFrame(splitTitle);
     $('d-cover').setAttribute('href', `covers/${tr.img}`);
+    applyTint(i);
     $('d-ini').textContent = `ФОТО · team/${pad(i+1)}.jpg`;
     const img = $('d-img');
     img.removeAttribute('href');
@@ -1727,6 +1728,54 @@
   });
   $('d-score').addEventListener('click', () => { if (answeredCount() === N) showResult(); });
   renderScore();
+
+  // ── колір з обкладинки: домінантний відтінок → світлий тон для жовтої половини екрана.
+  // Темний текст лишається читабельним (світлота 80 %); майже безбарвні обкладинки — лишаються жовтими.
+  const coverTint = {};
+  function tintFromCover(i) {
+    if (coverTint[i] !== undefined) return Promise.resolve(coverTint[i]);
+    return new Promise(resolve => {
+      const im = new Image();
+      im.onload = () => {
+        let res = null;
+        try {
+          const S = 40, c = document.createElement('canvas'); c.width = c.height = S;
+          const x = c.getContext('2d', {willReadFrequently:true});
+          x.drawImage(im, 0, 0, S, S);
+          const d = x.getImageData(0, 0, S, S).data;
+          const B = 24, w = new Array(B).fill(0), hs = new Array(B).fill(0), sat = new Array(B).fill(0);
+          let total = 0;
+          for (let k = 0; k < d.length; k += 4) {
+            const r = d[k] / 255, g = d[k+1] / 255, b = d[k+2] / 255;
+            const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, ch = mx - mn;
+            total++;
+            if (ch < 0.12 || l < 0.12 || l > 0.9) continue;          // сірі, чорні й білі пікселі не голосують
+            const sv = ch / (1 - Math.abs(2 * l - 1));
+            let h = mx === r ? ((g - b) / ch) % 6 : mx === g ? (b - r) / ch + 2 : (r - g) / ch + 4;
+            h = (h * 60 + 360) % 360;
+            const q = Math.floor(h / (360 / B)), wt = sv * ch;
+            w[q] += wt; hs[q] += h * wt; sat[q] += sv * wt;
+          }
+          let best = 0;
+          for (let q = 1; q < B; q++) if (w[q] + w[(q+1)%B] * .5 + w[(q+B-1)%B] * .5 > w[best] + w[(best+1)%B] * .5 + w[(best+B-1)%B] * .5) best = q;
+          if (w[best] / total > 0.012) {                                // відтінку достатньо, щоб він «читався»
+            const h = Math.round(hs[best] / w[best]);
+            const sv = Math.max(42, Math.min(78, Math.round(sat[best] / w[best] * 100)));
+            res = `hsl(${h} ${sv}% 80%)`;
+          }
+        } catch (e) { res = null; }
+        coverTint[i] = res; resolve(res);
+      };
+      im.onerror = () => { coverTint[i] = null; resolve(null); };
+      im.src = `covers/${TRACKS[i].img}`;
+    });
+  }
+  function applyTint(i) {
+    tintFromCover(i).then(t => {
+      if (member !== i) return;
+      if (t) detail.style.setProperty('--dbg', t); else detail.style.removeProperty('--dbg');
+    });
+  }
 
   // де діагональ (clip-path 57% → 43%) перетинає рядок заголовка — там міняємо колір тексту
   function splitTitle() {
