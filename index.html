@@ -418,7 +418,6 @@
       <text class="pct ui-fade" id="pct" x="320" y="365" text-anchor="middle">000</text>
 
       <text class="curve-txt curve-top"><textPath href="#arc-top" startOffset="50%" text-anchor="middle">Web team</textPath></text>
-      <text class="curve-txt curve-sub"><textPath href="#arc-sub" startOffset="50%" text-anchor="middle">Вгадай вебівця за музичними вподобаннями</textPath></text>
       <text class="curve-txt curve-bottom bottom-reveal ui-fade" id="bottom-txt"><textPath href="#arc-bottom" startOffset="50%" text-anchor="middle">Report · 2026</textPath></text>
 
       <circle id="needle-glow" class="ui-fade" cx="0" cy="0" r="5" fill="#FBDF7E" opacity="0" filter="url(#f-glow)"/>
@@ -731,7 +730,7 @@
     // зменшуємо платівку. Верх обкладинок від R не залежить (cy і Rc ростуть разом).
     const sub = document.querySelector('.curve-sub');
     let subBottomSvg = 300;
-    try { const bb = sub.getBBox(); if (bb.height) subBottomSvg = bb.y + bb.height; } catch (e) {}
+    if (sub) try { const bb = sub.getBBox(); if (bb.height) subBottomSvg = bb.y + bb.height; } catch (e) {}
     const base = cy - R;
     const f = 1 + (subBottomSvg - C) / 290;              // низ опису = base + R·f
     const Rmax = (H - 24 - base) / f;
