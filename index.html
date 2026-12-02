@@ -187,6 +187,21 @@
     font-family:'Jost',sans-serif;font-weight:600;font-size:12px;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;transition:background .15s ease, transform .15s ease}
   .d-guess button:hover{background:rgba(255,255,255,.8);transform:translateY(-1px)}
   .d-guess button:focus-visible{outline:2px solid #141414;outline-offset:2px}
+  .d-guess button.is-out{opacity:.25;pointer-events:none;text-decoration:line-through}
+  .d-hint{display:none;margin-top:14px;align-items:center;flex-wrap:wrap;gap:6px 12px;max-width:460px}
+  .detail.is-guessing .d-hint{display:flex}
+  .d-hint-btn{height:32px;padding:0 12px;border-radius:8px;border:1px dashed rgba(20,20,20,.4);background:none;color:var(--ink);cursor:pointer;font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase}
+  .d-hint-btn:hover{background:rgba(255,255,255,.45)}
+  .d-hint-btn:disabled{opacity:.4;cursor:default;background:none}
+  .d-hint-btn em{font-style:normal;opacity:.55}
+  .d-hint-dots{display:flex;gap:4px}
+  .d-hint-dots i{width:6px;height:6px;border-radius:50%;background:#141414}
+  .d-hint-dots i.is-used{background:transparent;box-shadow:inset 0 0 0 1px rgba(20,20,20,.4)}
+  .d-hint-list{flex-basis:100%;list-style:none;margin:0;padding:0;display:grid;gap:4px}
+  .d-hint-list li{font-family:'Libre Baskerville',serif;font-style:italic;font-size:13px;opacity:.8}
+  .d-hint-list li::before{content:'— ';opacity:.5}
+  .detail.hint-blur:not(.is-revealed) .d-photo{opacity:1;filter:url(#d-f-blur)}
+  .detail.hint-blur:not(.is-revealed) .d-mystery{opacity:.4}
   .d-name.is-wrong::after{content:'';display:block;margin-top:10px;width:44px;height:3px;background:#C2410C}
   .d-name.is-right::after{content:'';display:block;margin-top:10px;width:44px;height:3px;background:#141414}
   .d-disc.is-shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97)}
@@ -203,6 +218,7 @@
   .d-result-x:hover{opacity:1;background:rgba(253,233,166,.08)}
   .d-result-x svg{width:12px;height:12px}
   .d-res-score{display:block;margin-top:10px;font-family:'Jost',sans-serif;font-weight:600;font-size:72px;line-height:1;color:#F9D45C}
+  .d-res-pts{margin-top:6px;font-family:'DM Mono',monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;opacity:.7}
   .d-res-text{margin-top:12px;font-family:'Libre Baskerville',serif;font-style:italic;font-size:14px;line-height:1.5;opacity:.85}
   .d-res-list{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;text-align:left;font-size:12px}
   .d-res-list li{display:flex;gap:8px;align-items:baseline;min-width:0}
@@ -552,6 +568,11 @@
     <h2 class="d-name" id="d-name"></h2>
     <!-- гра: вибери, хто обрав цей альбом -->
     <div class="d-guess" id="d-guess" role="group" aria-label="Хто обрав цей альбом?"></div>
+    <div class="d-hint" id="d-hint">
+      <button type="button" class="d-hint-btn" id="d-hint-btn"></button>
+      <span class="d-hint-dots" id="d-hint-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <ul class="d-hint-list" id="d-hint-list" aria-live="polite"></ul>
+    </div>
     <div class="d-proj-head">
       <span>Проєкти</span>
       <div class="d-arrows">
@@ -572,6 +593,7 @@
       <button class="d-result-x" id="d-res-x" aria-label="Закрити"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
       <span class="d-kicker">Ваш результат</span>
       <b class="d-res-score" id="d-res-score">0 / 10</b>
+      <span class="d-res-pts" id="d-res-pts"></span>
       <p class="d-res-text" id="d-res-text"></p>
       <ol class="d-res-list" id="d-res-list"></ol>
       <div class="d-res-actions">
@@ -1014,6 +1036,7 @@
     <svg viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <clipPath id="d-clip"><circle cx="320" cy="320" r="130"/></clipPath>
+        <filter id="d-f-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="16"/></filter>
         <clipPath id="d-rec"><circle cx="320" cy="320" r="300"/></clipPath>        <filter id="d-sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="-16" dy="26" stdDeviation="20" flood-color="#000" flood-opacity=".45"/></filter>
         <filter id="d-bl"><feGaussianBlur stdDeviation="14"/></filter>
         <filter id="d-bl2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
@@ -1421,6 +1444,7 @@
     detail.classList.toggle('is-guessing', !answered);
     $('d-name').classList.remove('is-right', 'is-wrong');
     $('d-kicker').textContent = answered ? 'Хто ж це?' : 'Хто обрав цей альбом?';
+    renderHints(i);
     renderProjects(i);
     requestAnimationFrame(() => resetH(true));   // нова стрічка: платівка лишається, проєкти — з початку
     loadSong(i, true);
@@ -1439,6 +1463,55 @@
   const isRight = i => guesses[i] === i;
   const answeredCount = () => Object.keys(guesses).length;
   const score = () => Object.keys(guesses).filter(k => isRight(+k)).length;
+
+  // ── підказки: кожна відкрита мінус бал. Правильно без підказок = 4, з усіма трьома = 1, помилка = 0
+  let hints = {};
+  try { hints = JSON.parse(localStorage.getItem('wt-hints') || '{}') || {}; } catch (e) { hints = {}; }
+  const saveHints = () => { try { localStorage.setItem('wt-hints', JSON.stringify(hints)); } catch (e) {} };
+  const MAX_PTS = 4, HINTS = 3;
+  const hintsUsed = i => hints[i] || 0;
+  const pts = i => isRight(i) ? MAX_PTS - hintsUsed(i) : 0;
+  const points = () => Object.keys(guesses).reduce((sum, k) => sum + pts(+k), 0);
+  const plural = (n, one, few, many) => {
+    const m10 = n % 10, m100 = n % 100;
+    return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+  };
+  const bal = n => `${n} ${plural(n, 'бал', 'бали', 'балів')}`;
+  // які 5 неправильних імен прибирає підказка «половина» — стабільно для кожного альбому
+  function halfOut(i) {
+    let x = (i + 7) * 7919;
+    const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    const wrong = TEAM.map((m, k) => k).filter(k => k !== i);
+    for (let a = wrong.length - 1; a > 0; a--) { const b = Math.floor(rnd() * (a + 1)); [wrong[a], wrong[b]] = [wrong[b], wrong[a]]; }
+    return wrong.slice(0, 5);
+  }
+  const HINT_TEXT = [
+    () => 'Фото проступає крізь туман',
+    () => 'Лишилось 5 імен — одне з них правильне',
+    i => `Імʼя починається на «${TEAM[i].name[0]}»`,
+  ];
+  function renderHints(i) {
+    const n = guesses[i] != null ? 0 : hintsUsed(i);
+    detail.classList.toggle('hint-blur', n >= 1);
+    const out = n >= 2 ? halfOut(i) : [];
+    document.querySelectorAll('#d-guess button').forEach(b => {
+      const gone = out.includes(+b.dataset.k);
+      b.classList.toggle('is-out', gone);
+      b.disabled = gone;
+    });
+    $('d-hint-list').innerHTML = HINT_TEXT.slice(0, n).map(f => `<li>${f(i)}</li>`).join('');
+    document.querySelectorAll('#d-hint-dots i').forEach((d, k) => d.classList.toggle('is-used', k < n));
+    const btn = $('d-hint-btn');
+    btn.disabled = n >= HINTS;
+    btn.innerHTML = n >= HINTS ? 'Підказок більше немає' : `Підказка <em>· −1 бал</em>`;
+  }
+  $('d-hint-btn').addEventListener('click', () => {
+    const i = member;
+    if (i < 0 || guesses[i] != null || hintsUsed(i) >= HINTS) return;
+    hints[i] = hintsUsed(i) + 1;
+    saveHints();
+    renderHints(i);
+  });
 
   // імена за абеткою — порядок альбомів не має підказувати відповідь
   const NAME_ORDER = TEAM.map((m, k) => k).sort((a, b) => TEAM[a].name.localeCompare(TEAM[b].name, 'uk'));
@@ -1464,12 +1537,12 @@
     n.classList.toggle('is-right', fresh && k === i);
     n.classList.toggle('is-wrong', fresh && k !== i);
     $('d-kicker').textContent = !fresh ? 'Цей альбом обрав(ла)'
-      : k === i ? 'Вгадали! Це' : `Ні, не ${TEAM[k].name}. Це`;
+      : k === i ? `Вгадали! +${bal(pts(i))} · Це` : `Ні, не ${TEAM[k].name}. Це`;
   }
   function renderScore() {
     const a = answeredCount();
     const sc = $('d-score');
-    sc.textContent = a === N ? `Вгадано ${score()} з ${N} · результат` : a ? `Вгадано ${score()} з ${a}` : 'Вгадай, хто що обрав';
+    sc.textContent = a === N ? `${bal(points())} · результат` : a ? `Вгадано ${score()} з ${a} · ${bal(points())}` : 'Вгадай, хто що обрав';
     sc.classList.toggle('is-link', a === N);
     rows.forEach((b, k) => {
       const no = b.querySelector('.d-row-no');
@@ -1490,6 +1563,8 @@
   function showResult() {
     const s = score();
     $('d-res-score').textContent = `${s} / ${N}`;
+    const used = Object.keys(guesses).reduce((sum, k) => sum + hintsUsed(+k), 0);
+    $('d-res-pts').textContent = `${bal(points())} з ${MAX_PTS * N} · ${used ? `підказок: ${used}` : 'без жодної підказки'}`;
     $('d-res-text').textContent = RESULT_TEXT.find(([min]) => s >= min)[1];
     $('d-res-list').innerHTML = TEAM.map((m, k) =>
       `<li class="${isRight(k) ? 'is-right' : 'is-wrong'}"><i>${isRight(k) ? '✓' : '✗'}</i><span>${m.name} · ${TRACKS[k].t}</span></li>`).join('');
@@ -1504,12 +1579,12 @@
   $('d-res-x').addEventListener('click', hideResult);
   $('d-result').addEventListener('click', e => { if (e.target.id === 'd-result') hideResult(); });
   $('d-res-again').addEventListener('click', () => {
-    guesses = {}; saveGuesses(); renderScore(); hideResult();
+    guesses = {}; hints = {}; saveGuesses(); saveHints(); renderScore(); hideResult();
     selectMember(0);
   });
   $('d-res-share').addEventListener('click', async () => {
     const url = location.origin + location.pathname;
-    const text = `Я вгадав(ла) ${score()} з ${N} вебівців за їхньою музикою 🎧 А ти?`;
+    const text = `Я вгадав(ла) ${score()} з ${N} вебівців за їхньою музикою і набрав(ла) ${bal(points())} з ${MAX_PTS * N} 🎧 А ти?`;
     try {
       if (navigator.share) { await navigator.share({title:'Вгадай вебівця', text, url}); return; }
       await navigator.clipboard.writeText(`${text} ${url}`);
