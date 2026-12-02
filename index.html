@@ -46,7 +46,8 @@
 
   .curve-txt{font-family:'Inter',sans-serif;fill:#fff}
   .curve-top{font-size:46px;font-weight:500;letter-spacing:.5px}
-  .curve-sub{font-size:10px;font-weight:400;letter-spacing:1.2px;fill:rgba(255,255,255,.62)}
+  .curve-sub{font-size:10px;font-weight:400;letter-spacing:1.2px;fill:rgba(255,255,255,.62);opacity:0;transition:opacity .8s ease .3s}
+  .loader.is-hero .curve-sub{opacity:1} /* лише на другому екрані, на лоадері прихований */
   .curve-bottom{font-size:20px;font-weight:500;letter-spacing:9px;fill:rgba(255,255,255,.82);text-transform:uppercase}
   .bottom-reveal{opacity:0;transition:opacity 1s ease}
   .bottom-reveal.is-on{opacity:1}
@@ -418,6 +419,7 @@
       <text class="pct ui-fade" id="pct" x="320" y="365" text-anchor="middle">000</text>
 
       <text class="curve-txt curve-top"><textPath href="#arc-top" startOffset="50%" text-anchor="middle">Web team</textPath></text>
+      <text class="curve-txt curve-sub"><textPath href="#arc-sub" startOffset="50%" text-anchor="middle">Вгадай вебівця за музичними вподобаннями</textPath></text>
       <text class="curve-txt curve-bottom bottom-reveal ui-fade" id="bottom-txt"><textPath href="#arc-bottom" startOffset="50%" text-anchor="middle">Report · 2026</textPath></text>
 
       <circle id="needle-glow" class="ui-fade" cx="0" cy="0" r="5" fill="#FBDF7E" opacity="0" filter="url(#f-glow)"/>
