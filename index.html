@@ -1104,6 +1104,24 @@
   // ── плеєр
   const audio = new Audio();
   audio.preload = 'auto';
+  audio.crossOrigin = 'anonymous';   // превʼю Deezer віддає з CORS «*» — без цього аналізатор чув би тишу
+
+  // ── аналізатор звуку: справжній спектр пісні для смужок плеєра і «дихання» платівки.
+  // Підключаємо лише коли AudioContext уже працює (після жесту) — інакше пісня пішла б у «сплячий» контекст і замовкла.
+  let analyser = null, freq = null;
+  function connectAnalyser() {
+    if (analyser) return;
+    const ctx = ensureCtx();
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      const node = ctx.createMediaElementSource(audio);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      analyser.smoothingTimeConstant = 0.78;
+      node.connect(analyser); analyser.connect(ctx.destination);
+      freq = new Uint8Array(analyser.frequencyBinCount);
+    } catch (e) { analyser = null; }
+  }
   const ICON = {
     play:  '<svg viewBox="0 0 14 14"><path d="M4 2.5v9l7.5-4.5z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 14 14"><path d="M4 2.5h2v9H4zM8 2.5h2v9H8z" fill="currentColor"/></svg>',
@@ -1200,7 +1218,7 @@
     }
     syncVol();
   });
-  audio.addEventListener('play',  () => { detail.classList.add('is-playing'); playBtn.innerHTML = ICON.pause; playBtn.setAttribute('aria-label', 'Пауза'); armTo(true); });
+  audio.addEventListener('play',  () => { connectAnalyser(); detail.classList.add('is-playing'); playBtn.innerHTML = ICON.pause; playBtn.setAttribute('aria-label', 'Пауза'); armTo(true); });
   audio.addEventListener('pause', () => { detail.classList.remove('is-playing'); playBtn.innerHTML = ICON.play; playBtn.setAttribute('aria-label', 'Грати'); });
   audio.addEventListener('loadedmetadata', () => $('d-dur').textContent = fmt(audio.duration));
   viz.addEventListener('click', e => {
@@ -1209,16 +1227,43 @@
     audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * audio.duration;
   });
   // візуалізатор: «зіграна» частина жовта, під час гри смужки дихають
+  let beat = 0, bassAvg = 0;
+  const discEl = $('d-disc');
   (function vizLoop(now) {
     if (detailOpen) {
       const p = audio.duration ? audio.currentTime / audio.duration : 0;
       const playing = !audio.paused;
       const played = Math.floor(p * BARS);
+      const live = playing && analyser;
+      if (live) analyser.getByteFrequencyData(freq);
+      const bins = live ? freq.length * 0.5 : 0;            // верх спектра (MP3-превʼю) майже порожній — беремо нижню половину
       for (let k = 0; k < BARS; k++) {
-        const wob = playing ? 0.72 + 0.28 * Math.abs(Math.sin(now / 170 + k * 0.7)) : 1;
-        bars[k].style.height = ((barBase[k] || 0.3) * wob * 100).toFixed(1) + '%';
+        let h;
+        if (live) {
+          // смужки по квазілогарифмічній шкалі (кожна — свій бін): ліворуч баси, праворуч високі
+          const x = k / (BARS - 1), R = 14;
+          const b = Math.min(freq.length - 1, Math.round(2 + (bins - 2) * (Math.pow(R, x) - 1) / (R - 1)));
+          // баси в року завжди «в стелі» — притискаємо низ і трохи підсилюємо верх
+          const lvl = Math.min(1, (freq[b] / 255) * (0.78 + 0.5 * x));
+          h = 0.06 + 0.94 * Math.pow(lvl, 2.2);
+        } else {
+          const wob = playing ? 0.72 + 0.28 * Math.abs(Math.sin(now / 170 + k * 0.7)) : 1;
+          h = (barBase[k] || 0.3) * wob;
+        }
+        bars[k].style.height = (h * 100).toFixed(1) + '%';
         bars[k].classList.toggle('is-played', k < played);
       }
+      // «дихання» платівки на басах
+      // реагуємо не на гучність басу, а на його СТРИБОК над середнім — тоді це удар, а не постійне роздуття
+      let bass = 0, kick = 0;
+      if (live) {
+        for (let b = 1; b < 6; b++) bass += freq[b];
+        bass /= 5 * 255;
+        bassAvg += (bass - bassAvg) * 0.04;
+        kick = Math.max(0, Math.min(1, (bass - bassAvg) * 10));
+      }
+      beat += (kick - beat) * (kick > beat ? 0.6 : 0.15);
+      discEl.style.scale = (1 + 0.03 * beat).toFixed(4);
       $('d-cur').textContent = fmt(audio.currentTime);
       // тонарм іде доріжкою разом із піснею (поки його не тягнуть руками)
       if (playing && !armDrag && armOn) setArmP(p);
